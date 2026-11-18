@@ -152,8 +152,9 @@ impl Content {
         let mut by_language = BTreeMap::new();
         for lang in languages.languages.iter().filter(|l| l.status == "active") {
             let dir = root.join(&lang.content_path);
-            let alphabet: Alphabet = read_json(&dir.join("alphabet.json"))?;
-            let words: WordList = read_json(&dir.join("words.json"))?;
+            let mut alphabet: Alphabet = read_json(&dir.join("alphabet.json"))?;
+            let mut words: WordList = read_json(&dir.join("words.json"))?;
+            link_audio_files(&dir.join("audio"), &mut alphabet, &mut words);
             by_language.insert(lang.code.clone(), LanguageContent { alphabet, words });
         }
         let content = Content { root: root.to_path_buf(), languages, ui, by_language };
@@ -240,9 +241,55 @@ impl Content {
     }
 }
 
+pub const AUDIO_EXTENSIONS: [&str; 5] = ["mp3", "m4a", "ogg", "webm", "wav"];
+
+/// Kopplar ljudfiler till innehållet via filnamn, så att den som spelar in bara
+/// behöver lägga filerna i `content/<språk>/audio/`:
+///  - ord:      `<ord-id>.mp3`            t.ex. `maman.mp3`
+///  - bokstav:  `letter-<bokstavs-id>.mp3` t.ex. `letter-alef.mp3`
+///
+/// Ett uttryckligt `audio`-fält i JSON vinner alltid.
+pub fn link_audio_files(audio_dir: &Path, alphabet: &mut Alphabet, words: &mut WordList) {
+    let find = |stem: &str| -> Option<String> {
+        AUDIO_EXTENSIONS
+            .iter()
+            .map(|ext| format!("{stem}.{ext}"))
+            .find(|name| audio_dir.join(name).is_file())
+    };
+    for l in alphabet.letters.iter_mut().filter(|l| l.audio.is_none()) {
+        l.audio = find(&format!("letter-{}", l.id));
+    }
+    for w in words.words.iter_mut().filter(|w| w.audio.is_none()) {
+        w.audio = find(&w.id);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn audio_files_are_linked_by_filename() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../content/fa-IR");
+        let mut alphabet: Alphabet = read_json(&root.join("alphabet.json")).unwrap();
+        let mut words: WordList = read_json(&root.join("words.json")).unwrap();
+        let dir = std::env::temp_dir().join(format!("farsi-audio-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("maman.mp3"), b"x").unwrap();
+        std::fs::write(dir.join("letter-be.m4a"), b"x").unwrap();
+        std::fs::write(dir.join("baba.txt"), b"x").unwrap();
+        words.words.iter_mut().find(|w| w.id == "nan").unwrap().audio = Some("eget-namn.ogg".into());
+
+        link_audio_files(&dir, &mut alphabet, &mut words);
+
+        let word = |id: &str| words.words.iter().find(|w| w.id == id).unwrap().audio.clone();
+        assert_eq!(word("maman").as_deref(), Some("maman.mp3"));
+        assert_eq!(word("baba"), None, "fel filändelse ignoreras");
+        assert_eq!(word("nan").as_deref(), Some("eget-namn.ogg"), "uttryckligt fält vinner");
+        assert_eq!(alphabet.letters[1].audio.as_deref(), Some("letter-be.m4a"));
+        assert_eq!(alphabet.letters[0].audio, None);
+        std::fs::remove_dir_all(dir).ok();
+    }
 
     fn repo_content() -> Content {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../content");

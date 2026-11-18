@@ -1,6 +1,6 @@
 // Genererar docs/CONTENT_REVIEW.md: allt persiskt innehåll som väntar på granskning.
 // Kör: node scripts/review-list.mjs
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,6 +9,9 @@ const read = (p) => JSON.parse(readFileSync(join(root, p), 'utf8'));
 const alphabet = read('content/fa-IR/alphabet.json');
 const words = read('content/fa-IR/words.json');
 const ui = read('content/ui.json');
+const exts = ['mp3', 'm4a', 'ogg', 'webm', 'wav'];
+const audioFile = (stem, explicit) => explicit ?? exts.map((e) => `${stem}.${e}`).find((f) => existsSync(join(root, 'content/fa-IR/audio', f)));
+const audioCell = (stem, explicit) => { const f = audioFile(stem, explicit); return f ? `✓ ${f}` : `saknas: ${stem}.mp3`; };
 
 const lines = [
   '# Innehåll som behöver granskas (fa-IR)',
@@ -19,17 +22,17 @@ const lines = [
   '',
   '## Bokstäver och exempelord',
   '',
-  '| # | Bokstav | Namn | Exempelord | Translitteration | Betydelse | Ljud |',
+  '| # | Bokstav | Namn | Exempelord | Translitteration | Betydelse | Ljudfil |',
   '|---|---|---|---|---|---|---|',
   ...alphabet.letters.filter((l) => l.review !== 'ok').map((l) =>
-    `| ${l.order} | ${l.char} | ${l.name_translit} | ${l.example.word} ${l.example.emoji} | ${l.example.translit} | ${l.example.meaning.sv} | ${l.audio ? '✓' : '–'} |`),
+    `| ${l.order} | ${l.char} | ${l.name_translit} | ${l.example.word} ${l.example.emoji} | ${l.example.translit} | ${l.example.meaning.sv} | ${audioCell('letter-' + l.id, l.audio)} |`),
   '',
   '## Ord från hemmet',
   '',
-  '| id | Ord | Translitteration | Betydelse | Källa | Ljud |',
+  '| id | Ord | Translitteration | Betydelse | Källa | Ljudfil |',
   '|---|---|---|---|---|---|',
   ...words.words.filter((w) => w.review !== 'ok').map((w) =>
-    `| ${w.id} | ${w.word} ${w.emoji} | ${w.translit} | ${w.meaning.sv} | ${w.source === 'brief' ? 'projektbeskrivning' : 'utkast'} | ${w.audio ? '✓' : '–'} |`),
+    `| ${w.id} | ${w.word} ${w.emoji} | ${w.translit} | ${w.meaning.sv} | ${w.source === 'brief' ? 'projektbeskrivning' : 'utkast'} | ${audioCell(w.id, w.audio)} |`),
   '',
   '## Gränssnittstexter (persiska)',
   '',
