@@ -1,0 +1,61 @@
+# Lokal körning: docker compose up --build  ->  http://localhost:8080
+# Mobil i samma nätverk: https://<datorns-ip>:8443 (självsignerat certifikat)
+name: farsi-kids
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: farsi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-farsi-local-dev}
+      POSTGRES_DB: farsi
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U farsi -d farsi"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: runtime
+    environment:
+      DATABASE_URL: postgres://farsi:${POSTGRES_PASSWORD:-farsi-local-dev}@db:5432/farsi
+      CONTENT_DIR: /app/content
+    volumes:
+      # Innehållet kan redigeras utan ombygge (starta om backend).
+      - ./content:/app/content:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "8080:80"
+      - "8443:443"
+    depends_on:
+      - backend
+
+  backend-tests:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: test
+    environment:
+      TEST_DATABASE_URL: postgres://farsi:${POSTGRES_PASSWORD:-farsi-local-dev}@db:5432/farsi_test
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
