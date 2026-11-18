@@ -61,6 +61,22 @@ describe('spårning', () => {
     });
   });
 
+  it('fungerar även när setPointerCapture kastar (snabba tryck)', async () => {
+    fakeBackend();
+    const original = HTMLElement.prototype.setPointerCapture;
+    HTMLElement.prototype.setPointerCapture = () => {
+      throw new DOMException('No active pointer with the given id is found.', 'NotFoundError');
+    };
+    try {
+      renderApp(<LetterPage evaluate={passing} />, { route: '/letters/jim', path: '/letters/:id' });
+      await screen.findAllByRole('tab');
+      trace();
+      expect(await screen.findByText('آفرین!')).toBeInTheDocument();
+    } finally {
+      HTMLElement.prototype.setPointerCapture = original;
+    }
+  });
+
   it('misslyckad spårning sparas inte', async () => {
     const backend = fakeBackend();
     renderApp(<LetterPage evaluate={failing} />, { route: '/letters/te', path: '/letters/:id' });

@@ -17,19 +17,24 @@ interface Layout {
 
 /** Placerar glyfens bläck mitt i rutan oavsett form (början/slut sitter olika). */
 function layoutGlyph(ctx: CanvasRenderingContext2D, text: string, size: number): Layout {
-  const fontPx = Math.round(size * 0.58);
-  ctx.font = `${fontPx}px ${FONT_FAMILY}`;
   ctx.direction = 'rtl';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  const m = ctx.measureText(text);
-  const left = m.actualBoundingBoxLeft ?? 0;
-  const right = m.actualBoundingBoxRight ?? fontPx * 0.5;
-  const ascent = m.actualBoundingBoxAscent ?? fontPx * 0.7;
-  const descent = m.actualBoundingBoxDescent ?? fontPx * 0.2;
-  const inkW = left + right;
-  const inkH = ascent + descent;
-  return { fontPx, x: (size - inkW) / 2 + left, y: (size - inkH) / 2 + ascent };
+  const measure = (fontPx: number) => {
+    ctx.font = `${fontPx}px ${FONT_FAMILY}`;
+    const m = ctx.measureText(text);
+    const left = m.actualBoundingBoxLeft ?? 0;
+    const right = m.actualBoundingBoxRight ?? fontPx * 0.5;
+    const ascent = m.actualBoundingBoxAscent ?? fontPx * 0.7;
+    const descent = m.actualBoundingBoxDescent ?? fontPx * 0.2;
+    return { left, ascent, inkW: Math.max(1, left + right), inkH: Math.max(1, ascent + descent) };
+  };
+  // Skala så att bläcket fyller ~70 % av rutan (stora mål för små fingrar).
+  const base = size * 0.5;
+  const b = measure(base);
+  const fontPx = Math.round(Math.min(base * Math.min((size * 0.7) / b.inkW, (size * 0.7) / b.inkH), size * 1.4));
+  const m = measure(fontPx);
+  return { fontPx, x: (size - m.inkW) / 2 + m.left, y: (size - m.inkH) / 2 + m.ascent };
 }
 
 function drawGlyph(ctx: CanvasRenderingContext2D, text: string, size: number, color: string) {
@@ -148,7 +153,8 @@ export function TraceCanvas({ text, ageBand, onResult, evaluate = evaluateWithCa
     const ctx = prepare(guideRef.current);
     if (ctx && fontReady) {
       // Hjälplinje (baslinjen) och bokstaven som ska spåras.
-      drawGlyph(ctx, text, size, 'rgba(31, 122, 109, 0.22)');
+      const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+      drawGlyph(ctx, text, size, dark ? 'rgba(120, 220, 200, 0.35)' : 'rgba(31, 122, 109, 0.28)');
     }
     strokes.current = [];
     redrawInk();
@@ -164,7 +170,12 @@ export function TraceCanvas({ text, ageBand, onResult, evaluate = evaluateWithCa
 
   const onDown = (e: React.PointerEvent) => {
     e.preventDefault();
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    try {
+      // Håll kvar strecket även om fingret glider utanför rutan.
+      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    } catch {
+      /* pekaren kan redan vara släppt (snabba tryck) – rita ändå */
+    }
     drawing.current = true;
     strokes.current.push([point(e)]);
     redrawInk();
