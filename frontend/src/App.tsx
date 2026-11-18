@@ -1,0 +1,24 @@
+import { Route, Routes } from 'react-router-dom';
+import { HomePage } from './pages/HomePage';
+import { LetterPage, LettersPage } from './pages/LettersPage';
+import { WordsPage } from './pages/WordsPage';
+import { ParentPage } from './pages/ParentPage';
+import { FamilyPage } from './pages/FamilyPage';
+import { BuildPage } from './pages/BuildPage';
+import { StoriesPage } from './pages/StoriesPage';
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/letters" element={<LettersPage />} />
+      <Route path="/letters/:id" element={<LetterPage />} />
+      <Route path="/words" element={<WordsPage />} />
+      <Route path="/build" element={<BuildPage />} />
+      <Route path="/stories" element={<StoriesPage />} />
+      <Route path="/family" element={<FamilyPage />} />
+      <Route path="/parent" element={<ParentPage />} />
+      <Route path="*" element={<HomePage />} />
+    </Routes>
+  );
+}

@@ -1,0 +1,175 @@
+/** Typad klient för backendens REST-API (se docs/openapi.json). */
+
+import type { Joining } from './persian';
+
+export type AgeBand = '6-9' | '10-15';
+export type HelpLanguage = 'sv' | 'en';
+
+export interface Translations { sv: string; en: string }
+
+export interface Letter {
+  id: string;
+  order: number;
+  char: string;
+  name_translit: string;
+  joining: Joining;
+  example: { word: string; translit: string; meaning: Translations; emoji: string };
+  audio: string | null;
+  review: string;
+}
+export interface Alphabet { language: string; letters: Letter[] }
+
+export interface Word {
+  id: string;
+  category: string;
+  word: string;
+  translit: string;
+  meaning: Translations;
+  emoji: string;
+  source: string;
+  audio: string | null;
+  review: string;
+}
+export interface WordList {
+  language: string;
+  categories: { id: string; emoji: string; label: Translations }[];
+  words: Word[];
+}
+export interface UiStrings {
+  review: Record<string, string>;
+  strings: Record<string, Record<string, string>>;
+}
+
+export interface Parent {
+  id: string;
+  email: string;
+  help_language: HelpLanguage;
+  terms_version: string;
+  terms_accepted_at: string;
+  created_at: string;
+}
+export interface Child {
+  id: string;
+  nickname: string;
+  age_band: AgeBand;
+  language_code: string;
+  avatar: string;
+  guardian_consent_at: string;
+  consent_version: string;
+  created_at: string;
+}
+export interface Reward {
+  id: string;
+  emoji: string;
+  label_sv: string;
+  label_en: string;
+  target: number;
+  progress: number;
+  earned: boolean;
+}
+export interface ChildSummary {
+  child: Child;
+  streak: { current: number; longest: number; active_today: boolean };
+  stars: number;
+  rewards: Reward[];
+  letters_traced: string[];
+  words_heard: string[];
+  words_built: string[];
+  total_events: number;
+  last_14_days: { date: string; count: number }[];
+}
+export interface Recording {
+  id: string;
+  language_code: string;
+  item_id: string | null;
+  custom_text: string | null;
+  translit: string | null;
+  speaker_label: string;
+  mime_type: string;
+  created_at: string;
+}
+export type EventKind = 'letter_traced' | 'word_heard' | 'word_built' | 'sentence_built' | 'story_read';
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string) {
+    super(message);
+  }
+}
+
+export class Api {
+  constructor(private token: string | null = null, private base = '') {}
+
+  withToken(token: string | null) {
+    return new Api(token, this.base);
+  }
+
+  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const headers: Record<string, string> = {};
+    if (this.token) headers.Authorization = `Bearer ${this.token}`;
+    let payload: BodyInit | undefined;
+    if (body instanceof FormData) payload = body;
+    else if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      payload = JSON.stringify(body);
+    }
+    const res = await fetch(this.base + path, { method, headers, body: payload });
+    if (!res.ok) {
+      let code = 'error';
+      let message = res.statusText;
+      try {
+        const err = await res.json();
+        code = err.error ?? code;
+        message = err.message ?? message;
+      } catch {
+        /* inte JSON */
+      }
+      throw new ApiError(res.status, code, message);
+    }
+    if (res.status === 204) return undefined as T;
+    const text = await res.text();
+    return (text ? JSON.parse(text) : undefined) as T;
+  }
+
+  // Innehåll
+  alphabet = (lang = 'fa-IR') => this.request<Alphabet>('GET', `/api/v1/content/${lang}/alphabet`);
+  words = (lang = 'fa-IR') => this.request<WordList>('GET', `/api/v1/content/${lang}/words`);
+  ui = () => this.request<UiStrings>('GET', '/api/v1/content/ui');
+  contentAudioUrl = (lang: string, file: string) => `${this.base}/api/v1/content/${lang}/audio/${encodeURIComponent(file)}`;
+
+  // Konto
+  register = (email: string, password: string, acceptTerms: boolean, helpLanguage: HelpLanguage = 'sv') =>
+    this.request<{ token: string; parent: Parent }>('POST', '/api/v1/auth/register', {
+      email, password, accept_terms: acceptTerms, help_language: helpLanguage,
+    });
+  login = (email: string, password: string) =>
+    this.request<{ token: string; parent: Parent }>('POST', '/api/v1/auth/login', { email, password });
+  logout = () => this.request<void>('POST', '/api/v1/auth/logout');
+  verifyPassword = (password: string) => this.request<void>('POST', '/api/v1/auth/verify', { password });
+  account = () => this.request<Parent>('GET', '/api/v1/account');
+  updateAccount = (help_language: HelpLanguage) => this.request<Parent>('PATCH', '/api/v1/account', { help_language });
+  exportAccount = () => this.request<unknown>('GET', '/api/v1/account/export');
+  deleteAccount = (password: string) => this.request<void>('DELETE', '/api/v1/account', { password });
+
+  // Barn
+  children = () => this.request<Child[]>('GET', '/api/v1/children');
+  createChild = (nickname: string, ageBand: AgeBand, avatar: string, guardianConsent: boolean) =>
+    this.request<Child>('POST', '/api/v1/children', { nickname, age_band: ageBand, avatar, guardian_consent: guardianConsent });
+  deleteChild = (id: string) => this.request<void>('DELETE', `/api/v1/children/${id}`);
+  recordEvent = (childId: string, kind: EventKind, itemId: string, localDate: string, score?: number) =>
+    this.request<void>('POST', `/api/v1/children/${childId}/events`, { kind, item_id: itemId, score, local_date: localDate });
+  summary = (childId: string, today: string) =>
+    this.request<ChildSummary>('GET', `/api/v1/children/${childId}/summary?today=${today}`);
+
+  // Släktläge
+  recordings = (itemId?: string) =>
+    this.request<Recording[]>('GET', `/api/v1/recordings${itemId ? `?item_id=${encodeURIComponent(itemId)}` : ''}`);
+  uploadRecording = (form: FormData) => this.request<Recording>('POST', '/api/v1/recordings', form);
+  deleteRecording = (id: string) => this.request<void>('DELETE', `/api/v1/recordings/${id}`);
+  async recordingBlob(id: string): Promise<Blob> {
+    const res = await fetch(`${this.base}/api/v1/recordings/${id}/audio`, {
+      headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
+    });
+    if (!res.ok) throw new ApiError(res.status, 'not_found', 'Ljud saknas');
+    return res.blob();
+  }
+}

@@ -1,0 +1,209 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Api, type Alphabet, type Child, type EventKind, type HelpLanguage, type Parent, type Recording, type UiStrings, type WordList } from './api';
+import { availableVoices, chooseSource, playUrl, speak, type AudioSource } from './audio';
+import { localDate } from './persian';
+
+const TOKEN_KEY = 'farsi.token';
+const CHILD_KEY = 'farsi.child';
+
+function load(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function store(key: string, value: string | null) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    /* privat läge: ignorera */
+  }
+}
+
+export interface AppContextValue {
+  api: Api;
+  token: string | null;
+  parent: Parent | null;
+  children: Child[];
+  activeChild: Child | null;
+  alphabet: Alphabet | null;
+  words: WordList | null;
+  ui: UiStrings | null;
+  helpLanguage: HelpLanguage;
+  contentError: string | null;
+  parentUnlocked: boolean;
+  recordings: Recording[];
+  t: (key: string) => { fa: string; help: string };
+  signIn: (token: string, parent: Parent) => Promise<void>;
+  signOut: () => Promise<void>;
+  forgetAccount: () => void;
+  unlockParent: (password: string) => Promise<void>;
+  lockParent: () => void;
+  selectChild: (id: string | null) => void;
+  reloadChildren: () => Promise<Child[]>;
+  reloadRecordings: () => Promise<void>;
+  setHelpLanguage: (l: HelpLanguage) => Promise<void>;
+  record: (kind: EventKind, itemId: string, score?: number) => Promise<void>;
+  play: (itemId: string, text: string, contentAudio: string | null) => Promise<AudioSource>;
+}
+
+const Ctx = createContext<AppContextValue | null>(null);
+
+export function useApp(): AppContextValue {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('useApp utanför AppProvider');
+  return v;
+}
+
+export function AppProvider({ children: kids, api: baseApi = new Api() }: { children: ReactNode; api?: Api }) {
+  const [token, setToken] = useState<string | null>(() => load(TOKEN_KEY));
+  const [parent, setParent] = useState<Parent | null>(null);
+  const [childList, setChildList] = useState<Child[]>([]);
+  const [activeChildId, setActiveChildId] = useState<string | null>(() => load(CHILD_KEY));
+  const [alphabet, setAlphabet] = useState<Alphabet | null>(null);
+  const [words, setWords] = useState<WordList | null>(null);
+  const [ui, setUi] = useState<UiStrings | null>(null);
+  const [contentError, setContentError] = useState<string | null>(null);
+  const [parentUnlocked, setParentUnlocked] = useState(false);
+  const [recordings, setRecordings] = useState<Recording[]>([]);
+
+  const api = useMemo(() => baseApi.withToken(token), [baseApi, token]);
+  const lang = 'fa-IR';
+
+  useEffect(() => {
+    Promise.all([api.alphabet(lang), api.words(lang), api.ui()])
+      .then(([a, w, u]) => {
+        setAlphabet(a);
+        setWords(w);
+        setUi(u);
+      })
+      .catch((e) => setContentError(String(e?.message ?? e)));
+    // Innehållet är publikt och oberoende av inloggning.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [baseApi]);
+
+  const reloadChildren = useCallback(async () => {
+    const list = await api.children();
+    setChildList(list);
+    return list;
+  }, [api]);
+
+  const reloadRecordings = useCallback(async () => {
+    setRecordings(await api.recordings());
+  }, [api]);
+
+  useEffect(() => {
+    if (!token) return;
+    api.account()
+      .then((p) => {
+        setParent(p);
+        return Promise.all([reloadChildren(), reloadRecordings()]);
+      })
+      .catch(() => {
+        // Ogiltig eller utgången session.
+        store(TOKEN_KEY, null);
+        setToken(null);
+        setParent(null);
+      });
+  }, [token, api, reloadChildren, reloadRecordings]);
+
+  const activeChild = childList.find((c) => c.id === activeChildId) ?? null;
+  const helpLanguage: HelpLanguage = parent?.help_language ?? 'sv';
+
+  const t = useCallback(
+    (key: string) => {
+      const s = ui?.strings[key];
+      return { fa: s?.fa ?? key, help: s?.[helpLanguage] ?? '' };
+    },
+    [ui, helpLanguage],
+  );
+
+  const signIn = useCallback(async (newToken: string, p: Parent) => {
+    store(TOKEN_KEY, newToken);
+    setToken(newToken);
+    setParent(p);
+    setParentUnlocked(true);
+  }, []);
+
+  const forgetAccount = useCallback(() => {
+    store(TOKEN_KEY, null);
+    store(CHILD_KEY, null);
+    setToken(null);
+    setParent(null);
+    setChildList([]);
+    setRecordings([]);
+    setActiveChildId(null);
+    setParentUnlocked(false);
+  }, []);
+
+  const signOut = useCallback(async () => {
+    try {
+      await api.logout();
+    } catch {
+      /* redan utloggad */
+    }
+    forgetAccount();
+  }, [api, forgetAccount]);
+
+  const unlockParent = useCallback(async (password: string) => {
+    await api.verifyPassword(password);
+    setParentUnlocked(true);
+  }, [api]);
+
+  const selectChild = useCallback((id: string | null) => {
+    store(CHILD_KEY, id);
+    setActiveChildId(id);
+    if (id) setParentUnlocked(false);
+  }, []);
+
+  const setHelpLanguage = useCallback(async (l: HelpLanguage) => {
+    setParent(await api.updateAccount(l));
+  }, [api]);
+
+  const record = useCallback(
+    async (kind: EventKind, itemId: string, score?: number) => {
+      if (!activeChild) return;
+      try {
+        await api.recordEvent(activeChild.id, kind, itemId, localDate(), score);
+      } catch (e) {
+        console.warn('Kunde inte spara framsteg', e);
+      }
+    },
+    [api, activeChild],
+  );
+
+  const play = useCallback(
+    async (itemId: string, text: string, contentAudio: string | null): Promise<AudioSource> => {
+      const source = chooseSource({
+        recordings: recordings.filter((r) => r.item_id === itemId),
+        contentAudioUrl: contentAudio ? api.contentAudioUrl(lang, contentAudio) : null,
+        text,
+        voices: availableVoices(),
+      });
+      try {
+        if (source.kind === 'recording') {
+          const blob = await api.recordingBlob(source.recordingId);
+          const url = URL.createObjectURL(blob);
+          await playUrl(url);
+        } else if (source.kind === 'content') {
+          await playUrl(source.url);
+        } else if (source.kind === 'tts') {
+          speak(source.text, source.voiceName);
+        }
+      } catch (e) {
+        console.warn('Uppspelning misslyckades', e);
+      }
+      return source;
+    },
+    [api, recordings],
+  );
+
+  const value: AppContextValue = {
+    api, token, parent, children: childList, activeChild, alphabet, words, ui, helpLanguage, contentError,
+    parentUnlocked, recordings, t, signIn, signOut, forgetAccount, unlockParent,
+    lockParent: () => setParentUnlocked(false), selectChild, reloadChildren, reloadRecordings, setHelpLanguage, record, play,
+  };
+  return <Ctx.Provider value={value}>{kids}</Ctx.Provider>;
+}
