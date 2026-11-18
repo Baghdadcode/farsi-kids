@@ -1,0 +1,32 @@
+{
+  "language": "fa-IR",
+  "_comment": "Ordlista från hemmet. De sju första orden (source: brief) kommer från projektbeskrivningen; persisk stavning och övriga ord (source: draft) är förslag som MÅSTE granskas. audio = null tills en modersmålstalare spelat in (eller släktläget används).",
+  "categories": [
+    { "id": "family", "emoji": "👨‍👩‍👧", "label": { "sv": "Familj", "en": "Family" } },
+    { "id": "food", "emoji": "🍽️", "label": { "sv": "Mat och dryck", "en": "Food and drink" } },
+    { "id": "home", "emoji": "🏠", "label": { "sv": "Hemma", "en": "At home" } },
+    { "id": "greeting", "emoji": "👋", "label": { "sv": "Hälsningar", "en": "Greetings" } }
+  ],
+  "words": [
+    { "id": "maman", "category": "family", "word": "مامان", "translit": "mâmân", "meaning": { "sv": "mamma", "en": "mum" }, "emoji": "👩", "source": "brief", "audio": null, "review": "needs_review" },
+    { "id": "baba", "category": "family", "word": "بابا", "translit": "bâbâ", "meaning": { "sv": "pappa", "en": "dad" }, "emoji": "👨", "source": "brief", "audio": null, "review": "needs_review" },
+    { "id": "nan", "category": "food", "word": "نان", "translit": "nân", "meaning": { "sv": "bröd", "en": "bread" }, "emoji": "🫓", "source": "brief", "audio": null, "review": "needs_review" },
+    { "id": "chai", "category": "food", "word": "چای", "translit": "chây", "meaning": { "sv": "te", "en": "tea" }, "emoji": "🍵", "source": "brief", "audio": null, "review": "needs_review" },
+    { "id": "khale", "category": "family", "word": "خاله", "translit": "khâle", "meaning": { "sv": "moster", "en": "maternal aunt" }, "emoji": "👩‍🦱", "source": "brief", "audio": null, "review": "needs_review" },
+    { "id": "amoo", "category": "family", "word": "عمو", "translit": "amu", "meaning": { "sv": "farbror", "en": "paternal uncle" }, "emoji": "👨‍🦱", "source": "brief", "audio": null, "review": "needs_review" },
+    { "id": "madarbozorg", "category": "family", "word": "مادربزرگ", "translit": "mâdarbozorg", "meaning": { "sv": "mormor/farmor", "en": "grandmother" }, "emoji": "👵", "source": "brief", "audio": null, "review": "needs_review" },
+    { "id": "pedarbozorg", "category": "family", "word": "پدربزرگ", "translit": "pedarbozorg", "meaning": { "sv": "morfar/farfar", "en": "grandfather" }, "emoji": "👴", "source": "draft", "audio": null, "review": "needs_review" },
+    { "id": "dayi", "category": "family", "word": "دایی", "translit": "dâyi", "meaning": { "sv": "morbror", "en": "maternal uncle" }, "emoji": "🧔", "source": "draft", "audio": null, "review": "needs_review" },
+    { "id": "amme", "category": "family", "word": "عمه", "translit": "amme", "meaning": { "sv": "faster", "en": "paternal aunt" }, "emoji": "👩‍🦰", "source": "draft", "audio": null, "review": "needs_review" },
+    { "id": "khahar", "category": "family", "word": "خواهر", "translit": "khâhar", "meaning": { "sv": "syster", "en": "sister" }, "emoji": "👧", "source": "draft", "audio": null, "review": "needs_review" },
+    { "id": "baradar", "category": "family", "word": "برادر", "translit": "barâdar", "meaning": { "sv": "bror", "en": "brother" }, "emoji": "👦", "source": "draft", "audio": null, "review": "needs_review" },
+    { "id": "ab", "category": "food", "word": "آب", "translit": "âb", "meaning": { "sv": "vatten", "en": "water" }, "emoji": "💧", "source": "draft", "audio": null, "review": "needs_review" },
+    { "id": "shir-milk", "category": "food", "word": "شیر", "translit": "shir", "meaning": { "sv": "mjölk", "en": "milk" }, "emoji": "🥛", "source": "draft", "audio": null, "review": "needs_review" },
+    { "id": "berenj", "category": "food", "word": "برنج", "translit": "berenj", "meaning": { "sv": "ris", "en": "rice" }, "emoji": "🍚", "source": "draft", "audio": null, "review": "needs_review" },
+    { "id": "panir", "category": "food", "word": "پنیر", "translit": "panir", "meaning": { "sv": "ost", "en": "cheese" }, "emoji": "🧀", "source": "draft", "audio": null, "review": "needs_review" },
+    { "id": "khane", "category": "home", "word": "خانه", "translit": "khâne", "meaning": { "sv": "hus, hem", "en": "house, home" }, "emoji": "🏠", "source": "draft", "audio": null, "review": "needs_review" },
+    { "id": "gol", "category": "home", "word": "گل", "translit": "gol", "meaning": { "sv": "blomma", "en": "flower" }, "emoji": "🌸", "source": "draft", "audio": null, "review": "needs_review" },
+    { "id": "salam", "category": "greeting", "word": "سلام", "translit": "salâm", "meaning": { "sv": "hej", "en": "hello" }, "emoji": "👋", "source": "draft", "audio": null, "review": "needs_review" },
+    { "id": "merci", "category": "greeting", "word": "مرسی", "translit": "mersi", "meaning": { "sv": "tack", "en": "thanks" }, "emoji": "🙏", "source": "draft", "audio": null, "review": "needs_review" }
+  ]
+}

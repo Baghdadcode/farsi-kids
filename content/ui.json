@@ -1,0 +1,28 @@
+{
+  "_comment": "Gränssnittstexter. 'fa' är målspråket (visas stort), 'sv'/'en' är hjälpspråk som föräldern väljer (visas litet, för barn som ännu inte läser persiska). Alla persiska texter är utkast som MÅSTE granskas.",
+  "review": { "fa": "needs_review", "sv": "ok", "en": "ok" },
+  "strings": {
+    "app_title": { "fa": "فارسی", "sv": "Farsi för barn", "en": "Farsi for kids" },
+    "letters": { "fa": "حروف الفبا", "sv": "Bokstäver", "en": "Letters" },
+    "words": { "fa": "کلمه‌ها", "sv": "Ord från hemmet", "en": "Words from home" },
+    "build": { "fa": "کلمه‌سازی", "sv": "Bygg ord", "en": "Build words" },
+    "stories": { "fa": "قصه‌ها", "sv": "Sagor och sånger", "en": "Stories and songs" },
+    "family": { "fa": "خانواده", "sv": "Släktläge", "en": "Family mode" },
+    "parent": { "fa": "پدر و مادر", "sv": "Förälder", "en": "Parent" },
+    "trace_hint": { "fa": "با انگشت روی حرف بکش", "sv": "Spåra bokstaven med fingret", "en": "Trace the letter with your finger" },
+    "well_done": { "fa": "آفرین!", "sv": "Bra jobbat!", "en": "Well done!" },
+    "try_again": { "fa": "دوباره امتحان کن", "sv": "Försök igen", "en": "Try again" },
+    "listen": { "fa": "گوش کن", "sv": "Lyssna", "en": "Listen" },
+    "clear": { "fa": "پاک کن", "sv": "Sudda", "en": "Clear" },
+    "next": { "fa": "بعدی", "sv": "Nästa", "en": "Next" },
+    "previous": { "fa": "قبلی", "sv": "Föregående", "en": "Previous" },
+    "back": { "fa": "برگشت", "sv": "Tillbaka", "en": "Back" },
+    "form_isolated": { "fa": "تنها", "sv": "Fristående", "en": "Isolated" },
+    "form_initial": { "fa": "اول", "sv": "Början", "en": "Initial" },
+    "form_medial": { "fa": "وسط", "sv": "Mitten", "en": "Medial" },
+    "form_final": { "fa": "آخر", "sv": "Slut", "en": "Final" },
+    "streak": { "fa": "روزهای پشت سر هم", "sv": "Dagar i rad", "en": "Day streak" },
+    "stars": { "fa": "ستاره‌ها", "sv": "Stjärnor", "en": "Stars" },
+    "check": { "fa": "بررسی", "sv": "Kolla", "en": "Check" }
+  }
+}

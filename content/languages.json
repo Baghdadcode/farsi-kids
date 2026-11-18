@@ -1,0 +1,37 @@
+{
+  "languages": [
+    {
+      "code": "fa-IR",
+      "name": "فارسی",
+      "name_sv": "Persiska (Iran)",
+      "name_en": "Persian (Iran)",
+      "script": "Arab",
+      "direction": "rtl",
+      "digits": "persian",
+      "status": "active",
+      "content_path": "fa-IR"
+    },
+    {
+      "code": "fa-AF",
+      "name": "دری",
+      "name_sv": "Dari (Afghanistan)",
+      "name_en": "Dari (Afghanistan)",
+      "script": "Arab",
+      "direction": "rtl",
+      "digits": "persian",
+      "status": "planned",
+      "content_path": "fa-AF"
+    },
+    {
+      "code": "tg-TJ",
+      "name": "Тоҷикӣ",
+      "name_sv": "Tadzjikiska",
+      "name_en": "Tajik",
+      "script": "Cyrl",
+      "direction": "ltr",
+      "digits": "latin",
+      "status": "planned",
+      "content_path": "tg-TJ"
+    }
+  ]
+}

@@ -1,0 +1,1885 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Farsi för barn – API",
+    "description": "REST/JSON-API för en app som lär barn (6–15 år) att läsa och skriva persiska. Endast föräldrar har konton; barn har profiler utan inloggning.",
+    "license": {
+      "name": ""
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Hälsokontroll.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Hämta kontot.",
+        "operationId": "get_account",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Parent"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Radera kontot och ALL data (barnprofiler, framsteg, inspelningar, sessioner). Kan inte ångras.",
+        "operationId": "delete_account",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Ändra inställningar.",
+        "operationId": "update_account",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Parent"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/account/export": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Dataportabilitet (GDPR art. 20): all lagrad data som JSON.",
+        "operationId": "export_account",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountExport"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logga in som förälder.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logga ut (tar bort sessionen).",
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Skapa föräldrakonto.",
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/verify": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Föräldraspärr: bekräfta lösenordet innan förälderns vy öppnas från barnläget.",
+        "operationId": "verify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/children": {
+      "get": {
+        "tags": [
+          "children"
+        ],
+        "summary": "Lista barnprofiler.",
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Child"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "children"
+        ],
+        "summary": "Skapa barnprofil (kräver målsmans samtycke).",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChildRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Child"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/children/{id}": {
+      "delete": {
+        "tags": [
+          "children"
+        ],
+        "summary": "Radera en barnprofil och all dess framstegsdata.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "children"
+        ],
+        "summary": "Ändra barnprofil.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateChildRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Child"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/children/{id}/events": {
+      "post": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "Registrera en övning.",
+        "operationId": "record_event",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgressEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/children/{id}/summary": {
+      "get": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "Framsteg för förälderns översikt och barnets belöningar.",
+        "operationId": "summary",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "description": "Barnets lokala datum; standard är dagens UTC-datum.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChildSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/content/languages": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Språk som datamodellen känner till (persiska, dari, tadzjikiska).",
+        "operationId": "languages",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguagesFile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/content/ui": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Gränssnittstexter (persiska + hjälpspråk).",
+        "operationId": "ui",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UiStrings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/content/{lang}/alphabet": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Alfabetet för ett språk.",
+        "operationId": "alphabet",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "fa-IR"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alphabet"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/content/{lang}/audio/{file}": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Inspelat ljud som hör till innehållet (content/<språk>/audio/).",
+        "operationId": "audio",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "audio/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/content/{lang}/words": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Ordlistan för ett språk.",
+        "operationId": "words",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "fa-IR"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recordings": {
+      "get": {
+        "tags": [
+          "family"
+        ],
+        "summary": "Lista inspelningar (valfritt filtrerat på item_id).",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Recording"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "family"
+        ],
+        "summary": "Ladda upp en inspelning.",
+        "operationId": "upload",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordingUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recording"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/recordings/{id}": {
+      "delete": {
+        "tags": [
+          "family"
+        ],
+        "summary": "Radera en inspelning.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/recordings/{id}/audio": {
+      "get": {
+        "tags": [
+          "family"
+        ],
+        "summary": "Hämta ljudet för en inspelning.",
+        "operationId": "audio",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "audio/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccountExport": {
+        "type": "object",
+        "required": [
+          "exported_at",
+          "parent",
+          "children",
+          "progress_events",
+          "recordings"
+        ],
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Child"
+            }
+          },
+          "exported_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "parent": {
+            "$ref": "#/components/schemas/Parent"
+          },
+          "progress_events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportEvent"
+            }
+          },
+          "recordings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportRecording"
+            }
+          }
+        }
+      },
+      "Alphabet": {
+        "type": "object",
+        "required": [
+          "language",
+          "letters"
+        ],
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "letters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Letter"
+            }
+          }
+        }
+      },
+      "Category": {
+        "type": "object",
+        "required": [
+          "id",
+          "emoji",
+          "label"
+        ],
+        "properties": {
+          "emoji": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "$ref": "#/components/schemas/Translations"
+          }
+        }
+      },
+      "Child": {
+        "type": "object",
+        "required": [
+          "id",
+          "nickname",
+          "age_band",
+          "language_code",
+          "avatar",
+          "guardian_consent_at",
+          "consent_version",
+          "created_at"
+        ],
+        "properties": {
+          "age_band": {
+            "type": "string",
+            "description": "`6-9` eller `10-15`."
+          },
+          "avatar": {
+            "type": "string"
+          },
+          "consent_version": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "guardian_consent_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "language_code": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          }
+        }
+      },
+      "ChildSummary": {
+        "type": "object",
+        "required": [
+          "child",
+          "streak",
+          "stars",
+          "rewards",
+          "letters_traced",
+          "words_heard",
+          "words_built",
+          "total_events",
+          "last_14_days"
+        ],
+        "properties": {
+          "child": {
+            "$ref": "#/components/schemas/Child"
+          },
+          "last_14_days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayActivity"
+            },
+            "description": "Antal övningar per dag de senaste 14 dagarna (äldst först)."
+          },
+          "letters_traced": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Bokstavs-id:n som spårats (t.ex. `alef`)."
+          },
+          "rewards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reward"
+            }
+          },
+          "stars": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "streak": {
+            "$ref": "#/components/schemas/Streak"
+          },
+          "total_events": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "words_built": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "words_heard": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ord-id:n som lyssnats på."
+          }
+        }
+      },
+      "CreateChildRequest": {
+        "type": "object",
+        "required": [
+          "nickname",
+          "age_band",
+          "guardian_consent"
+        ],
+        "properties": {
+          "age_band": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "guardian_consent": {
+            "type": "boolean",
+            "description": "Måste vara `true`: jag är vårdnadshavare och samtycker till behandlingen\nav barnets uppgifter (krävs för barn under 13 år enligt GDPR art. 8)."
+          },
+          "language_code": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string",
+            "description": "Smeknamn, inte riktigt namn (1–30 tecken)."
+          }
+        }
+      },
+      "DayActivity": {
+        "type": "object",
+        "required": [
+          "date",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "Direction": {
+        "type": "string",
+        "enum": [
+          "rtl",
+          "ltr"
+        ]
+      },
+      "ErrorBody": {
+        "type": "object",
+        "required": [
+          "error",
+          "message"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Maskinläsbar felkod, t.ex. `invalid_input`."
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Example": {
+        "type": "object",
+        "required": [
+          "word",
+          "translit",
+          "meaning",
+          "emoji"
+        ],
+        "properties": {
+          "emoji": {
+            "type": "string"
+          },
+          "meaning": {
+            "$ref": "#/components/schemas/Translations"
+          },
+          "translit": {
+            "type": "string"
+          },
+          "word": {
+            "type": "string"
+          }
+        }
+      },
+      "ExportEvent": {
+        "type": "object",
+        "required": [
+          "child_id",
+          "kind",
+          "item_id",
+          "local_date",
+          "created_at"
+        ],
+        "properties": {
+          "child_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ExportRecording": {
+        "type": "object",
+        "required": [
+          "id",
+          "speaker_label",
+          "mime_type",
+          "audio_base64",
+          "created_at"
+        ],
+        "properties": {
+          "audio_base64": {
+            "type": "string",
+            "description": "Ljudet som base64."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "custom_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "speaker_label": {
+            "type": "string"
+          },
+          "translit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status",
+          "content_review_backlog"
+        ],
+        "properties": {
+          "content_review_backlog": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "Joining": {
+        "type": "string",
+        "enum": [
+          "dual",
+          "right"
+        ]
+      },
+      "Language": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "name_sv",
+          "name_en",
+          "script",
+          "direction",
+          "digits",
+          "status",
+          "content_path"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "BCP 47-kod, t.ex. `fa-IR`, `fa-AF` (dari), `tg-TJ` (tadzjikiska)."
+          },
+          "content_path": {
+            "type": "string"
+          },
+          "digits": {
+            "type": "string",
+            "description": "`persian` eller `latin`."
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "name": {
+            "type": "string"
+          },
+          "name_en": {
+            "type": "string"
+          },
+          "name_sv": {
+            "type": "string"
+          },
+          "script": {
+            "type": "string",
+            "description": "ISO 15924 skriftkod (`Arab`, `Cyrl`)."
+          },
+          "status": {
+            "type": "string",
+            "description": "`active` eller `planned`."
+          }
+        }
+      },
+      "LanguagesFile": {
+        "type": "object",
+        "required": [
+          "languages"
+        ],
+        "properties": {
+          "languages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Language"
+            }
+          }
+        }
+      },
+      "Letter": {
+        "type": "object",
+        "required": [
+          "id",
+          "order",
+          "char",
+          "name_translit",
+          "joining",
+          "example",
+          "review"
+        ],
+        "properties": {
+          "audio": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Relativ sökväg till ljudfil i content/<språk>/, eller null om inspelning saknas."
+          },
+          "char": {
+            "type": "string"
+          },
+          "example": {
+            "$ref": "#/components/schemas/Example"
+          },
+          "id": {
+            "type": "string"
+          },
+          "joining": {
+            "$ref": "#/components/schemas/Joining"
+          },
+          "name_translit": {
+            "type": "string"
+          },
+          "order": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "review": {
+            "type": "string",
+            "description": "`ok` eller `needs_review`."
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "Parent": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "help_language",
+          "terms_version",
+          "terms_accepted_at",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string"
+          },
+          "help_language": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "terms_accepted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "terms_version": {
+            "type": "string"
+          }
+        }
+      },
+      "PasswordRequest": {
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "ProgressEventRequest": {
+        "type": "object",
+        "required": [
+          "kind",
+          "item_id",
+          "local_date"
+        ],
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "description": "T.ex. `letter:alef` eller `word:maman`."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`letter_traced`, `word_heard`, `word_built`, `sentence_built` eller `story_read`."
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Barnets lokala datum (YYYY-MM-DD). Används för serier."
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "0–100, t.ex. hur väl bokstaven spårades."
+          }
+        }
+      },
+      "Recording": {
+        "type": "object",
+        "required": [
+          "id",
+          "language_code",
+          "speaker_label",
+          "mime_type",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "custom_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Eget ord (persisk text) när item_id saknas."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Innehålls-id, t.ex. `word:maman`, eller null för ett eget ord."
+          },
+          "language_code": {
+            "type": "string"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "speaker_label": {
+            "type": "string",
+            "description": "Vem som talar, t.ex. \"Khale Mina\"."
+          },
+          "translit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RecordingUpload": {
+        "type": "object",
+        "description": "Formulärfält för uppladdning (multipart/form-data).",
+        "required": [
+          "speaker_label",
+          "audio"
+        ],
+        "properties": {
+          "audio": {
+            "type": "string",
+            "format": "binary"
+          },
+          "custom_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "speaker_label": {
+            "type": "string"
+          },
+          "translit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "accept_terms"
+        ],
+        "properties": {
+          "accept_terms": {
+            "type": "boolean",
+            "description": "Föräldern måste godkänna villkor och integritetspolicy."
+          },
+          "email": {
+            "type": "string"
+          },
+          "help_language": {
+            "type": "string",
+            "description": "Hjälpspråk i gränssnittet: `sv` eller `en`."
+          },
+          "password": {
+            "type": "string",
+            "description": "Minst 10 tecken."
+          }
+        }
+      },
+      "Reward": {
+        "type": "object",
+        "required": [
+          "id",
+          "emoji",
+          "label_sv",
+          "label_en",
+          "target",
+          "progress",
+          "earned"
+        ],
+        "properties": {
+          "earned": {
+            "type": "boolean"
+          },
+          "emoji": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label_en": {
+            "type": "string"
+          },
+          "label_sv": {
+            "type": "string"
+          },
+          "progress": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "target": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "SessionResponse": {
+        "type": "object",
+        "required": [
+          "token",
+          "parent"
+        ],
+        "properties": {
+          "parent": {
+            "$ref": "#/components/schemas/Parent"
+          },
+          "token": {
+            "type": "string",
+            "description": "Skickas som `Authorization: Bearer <token>`."
+          }
+        }
+      },
+      "Streak": {
+        "type": "object",
+        "required": [
+          "current",
+          "longest",
+          "active_today"
+        ],
+        "properties": {
+          "active_today": {
+            "type": "boolean"
+          },
+          "current": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Pågående serie. Räknas även om barnet inte övat ännu i dag men gjorde det i går.",
+            "minimum": 0
+          },
+          "longest": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "Translations": {
+        "type": "object",
+        "required": [
+          "sv",
+          "en"
+        ],
+        "properties": {
+          "en": {
+            "type": "string"
+          },
+          "sv": {
+            "type": "string"
+          }
+        }
+      },
+      "UiStrings": {
+        "type": "object",
+        "required": [
+          "review",
+          "strings"
+        ],
+        "properties": {
+          "review": {
+            "type": "object"
+          },
+          "strings": {
+            "type": "object"
+          }
+        }
+      },
+      "UpdateAccountRequest": {
+        "type": "object",
+        "properties": {
+          "help_language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UpdateChildRequest": {
+        "type": "object",
+        "properties": {
+          "age_band": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nickname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Word": {
+        "type": "object",
+        "required": [
+          "id",
+          "category",
+          "word",
+          "translit",
+          "meaning",
+          "emoji",
+          "source",
+          "review"
+        ],
+        "properties": {
+          "audio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": "string"
+          },
+          "emoji": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "meaning": {
+            "$ref": "#/components/schemas/Translations"
+          },
+          "review": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "`brief` (från projektbeskrivningen) eller `draft`."
+          },
+          "translit": {
+            "type": "string"
+          },
+          "word": {
+            "type": "string"
+          }
+        }
+      },
+      "WordList": {
+        "type": "object",
+        "required": [
+          "language",
+          "categories",
+          "words"
+        ],
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            }
+          },
+          "language": {
+            "type": "string"
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Word"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "auth",
+      "description": "Föräldrainloggning"
+    },
+    {
+      "name": "account",
+      "description": "Konto, export och radering (GDPR)"
+    },
+    {
+      "name": "children",
+      "description": "Barnprofiler"
+    },
+    {
+      "name": "progress",
+      "description": "Framsteg, serier och belöningar"
+    },
+    {
+      "name": "family",
+      "description": "Släktläge: inspelningar"
+    },
+    {
+      "name": "content",
+      "description": "Läromedel (från /content)"
+    }
+  ]
+}
