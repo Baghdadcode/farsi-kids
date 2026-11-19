@@ -722,6 +722,90 @@
         }
       }
     },
+    "/api/v1/content/{lang}/sentences": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Korta meningar för meningsbygge.",
+        "operationId": "sentences",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "fa-IR"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentenceList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/content/{lang}/stories": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Sagor och sånger (med tider för text som följer uppläsningen).",
+        "operationId": "stories",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "fa-IR"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/content/{lang}/words": {
       "get": {
         "tags": [
@@ -1673,6 +1757,66 @@
           }
         }
       },
+      "Sentence": {
+        "type": "object",
+        "required": [
+          "id",
+          "level",
+          "words",
+          "translation",
+          "emoji",
+          "review"
+        ],
+        "properties": {
+          "audio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emoji": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "description": "`6-9` eller `10-15`."
+          },
+          "review": {
+            "type": "string"
+          },
+          "translation": {
+            "$ref": "#/components/schemas/Translations"
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Orden i läsordning."
+          }
+        }
+      },
+      "SentenceList": {
+        "type": "object",
+        "required": [
+          "language",
+          "sentences"
+        ],
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "sentences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            }
+          }
+        }
+      },
       "SessionResponse": {
         "type": "object",
         "required": [
@@ -1686,6 +1830,130 @@
           "token": {
             "type": "string",
             "description": "Skickas som `Authorization: Bearer <token>`."
+          }
+        }
+      },
+      "Story": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "title_translation",
+          "level",
+          "emoji",
+          "lines",
+          "review"
+        ],
+        "properties": {
+          "audio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emoji": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`story` eller `song`."
+          },
+          "level": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoryLine"
+            }
+          },
+          "review": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "title_translation": {
+            "$ref": "#/components/schemas/Translations"
+          }
+        }
+      },
+      "StoryLine": {
+        "type": "object",
+        "required": [
+          "words"
+        ],
+        "properties": {
+          "translation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Translations"
+              }
+            ]
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoryWord"
+            }
+          }
+        }
+      },
+      "StoryList": {
+        "type": "object",
+        "required": [
+          "language",
+          "stories"
+        ],
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "stories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Story"
+            }
+          }
+        }
+      },
+      "StoryWord": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "end": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Hänvisning till ordlistan (`word:<id>`) så att ett tryck spelar ordets ljud."
+          },
+          "start": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Tid i sekunder i berättelsens ljudfil (för text som följer med)."
+          },
+          "text": {
+            "type": "string"
           }
         }
       },

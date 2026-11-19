@@ -36,6 +36,15 @@ describe('startsidan', () => {
     expect(localStorage.getItem('farsi.child')).toBe('c1');
   });
 
+  it('hämtar innehållet bara en gång (ingen omladdningsloop)', async () => {
+    const backend = fakeBackend();
+    renderApp(<HomePage />);
+    await screen.findByRole('link', { name: /حروف الفبا/ });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(backend.calls.filter((c) => c.path === '/api/v1/content/fa-IR/alphabet')).toHaveLength(1);
+    expect(backend.calls.filter((c) => c.path === '/api/v1/account')).toHaveLength(1);
+  });
+
   it('visar ordbygge bara för 10–15', async () => {
     fakeBackend();
     const { unmount } = renderApp(<HomePage />);

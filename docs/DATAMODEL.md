@@ -38,6 +38,31 @@ Persiska (Iran) är aktivt. Dari och tadzjikiska finns i modellen men saknar inn
 
 `emoji` används som bild tills riktiga illustrationer finns.
 
+## Meningar (`sentences.json`, valfri)
+
+```json
+{ "id": "kort-id", "level": "10-15", "words": ["ord1", "ord2", "ord3"],
+  "translation": { "sv": "…", "en": "…" }, "emoji": "🍞", "audio": null, "review": "needs_review" }
+```
+
+`words` i läsordning. Barnet trycker orden i rätt ordning. Ljud kopplas automatiskt från `audio/sentence-<id>.mp3`.
+
+## Sagor och sånger (`stories.json`, valfri)
+
+```json
+{ "id": "kort-id", "kind": "story", "title": "…", "title_translation": { "sv": "…", "en": "…" },
+  "level": "6-9", "emoji": "🐱", "audio": null, "review": "needs_review",
+  "lines": [ { "translation": { "sv": "…", "en": "…" },
+               "words": [ { "text": "…", "item_id": "word:maman", "start": 0.0, "end": 0.6 } ] } ] }
+```
+
+- `kind`: `story` eller `song`. Ljud kopplas automatiskt från `audio/story-<id>.mp3`.
+- `start`/`end` (sekunder i berättelsens ljudfil) gör att texten markeras medan den läses upp, och ett tryck på ordet spelar just det avsnittet.
+- `item_id` (valfritt) kopplar ordet till ordlistan, så att ett tryck spelar ordets eget ljud när tider saknas.
+- Backend vägrar starta om ett `item_id` inte finns i ordlistan eller om `end < start`.
+
+Båda filerna är tomma tills texterna kommer från en modersmålstalare.
+
 ## Databas
 
 ```

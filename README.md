@@ -2,7 +2,7 @@
 
 En webbapp (PWA, mobil först) som hjälper barn och tonåringar (6–15 år) med iranskt ursprung att **läsa och skriva persiska**. Barnen förstår ofta språket hemma; appen bygger vidare på det med bokstavsspårning, ord från hemmet och släktens egna röster.
 
-> **Status:** bokstavsspårning (alla 32), ordlista (20 ord), ordbygge (10–15), framsteg/serier/belöningar, förälderns översikt och släktläge fungerar. Sagor/sånger och korta meningar väntar på texter från en modersmålstalare. **Allt persiskt innehåll är markerat `needs_review`**, se [docs/CONTENT_REVIEW.md](docs/CONTENT_REVIEW.md).
+> **Status:** bokstavsspårning (alla 32), ordlista (20 ord), ordbygge (10–15), framsteg/serier/belöningar, förälderns översikt och släktläge fungerar. Meningsbygge och sagoläsaren (text som följer uppläsningen, tryck på ord) är byggda, men `sentences.json` och `stories.json` är tomma tills texter kommer från en modersmålstalare (format i [docs/DATAMODEL.md](docs/DATAMODEL.md)). **Allt persiskt innehåll är markerat `needs_review`**, se [docs/CONTENT_REVIEW.md](docs/CONTENT_REVIEW.md).
 
 ## Kom igång
 

@@ -35,6 +35,32 @@ export interface WordList {
   categories: { id: string; emoji: string; label: Translations }[];
   words: Word[];
 }
+export interface Sentence {
+  id: string;
+  level: AgeBand;
+  words: string[];
+  translation: Translations;
+  emoji: string;
+  audio: string | null;
+  review: string;
+}
+export interface SentenceList { language: string; sentences: Sentence[] }
+
+export interface StoryWord { text: string; item_id: string | null; start: number | null; end: number | null }
+export interface StoryLine { words: StoryWord[]; translation: Translations | null }
+export interface Story {
+  id: string;
+  kind: 'story' | 'song';
+  title: string;
+  title_translation: Translations;
+  level: AgeBand;
+  emoji: string;
+  audio: string | null;
+  lines: StoryLine[];
+  review: string;
+}
+export interface StoryList { language: string; stories: Story[] }
+
 export interface UiStrings {
   review: Record<string, string>;
   strings: Record<string, Record<string, string>>;
@@ -134,6 +160,8 @@ export class Api {
   alphabet = (lang = 'fa-IR') => this.request<Alphabet>('GET', `/api/v1/content/${lang}/alphabet`);
   words = (lang = 'fa-IR') => this.request<WordList>('GET', `/api/v1/content/${lang}/words`);
   ui = () => this.request<UiStrings>('GET', '/api/v1/content/ui');
+  sentences = (lang = 'fa-IR') => this.request<SentenceList>('GET', `/api/v1/content/${lang}/sentences`);
+  stories = (lang = 'fa-IR') => this.request<StoryList>('GET', `/api/v1/content/${lang}/stories`);
   contentAudioUrl = (lang: string, file: string) => `${this.base}/api/v1/content/${lang}/audio/${encodeURIComponent(file)}`;
 
   // Konto

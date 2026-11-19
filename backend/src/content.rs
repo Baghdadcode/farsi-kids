@@ -124,11 +124,68 @@ pub struct UiStrings {
     pub strings: BTreeMap<String, BTreeMap<String, String>>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct Sentence {
+    pub id: String,
+    /// `6-9` eller `10-15`.
+    pub level: String,
+    /// Orden i läsordning.
+    pub words: Vec<String>,
+    pub translation: Translations,
+    pub emoji: String,
+    pub audio: Option<String>,
+    pub review: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
+pub struct SentenceList {
+    pub language: String,
+    pub sentences: Vec<Sentence>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct StoryWord {
+    pub text: String,
+    /// Hänvisning till ordlistan (`word:<id>`) så att ett tryck spelar ordets ljud.
+    pub item_id: Option<String>,
+    /// Tid i sekunder i berättelsens ljudfil (för text som följer med).
+    pub start: Option<f32>,
+    pub end: Option<f32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct StoryLine {
+    pub words: Vec<StoryWord>,
+    pub translation: Option<Translations>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct Story {
+    pub id: String,
+    /// `story` eller `song`.
+    pub kind: String,
+    pub title: String,
+    pub title_translation: Translations,
+    pub level: String,
+    pub emoji: String,
+    pub audio: Option<String>,
+    pub lines: Vec<StoryLine>,
+    pub review: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
+pub struct StoryList {
+    pub language: String,
+    pub stories: Vec<Story>,
+}
+
 /// Allt innehåll för ett aktivt språk.
 #[derive(Debug, Clone)]
 pub struct LanguageContent {
     pub alphabet: Alphabet,
     pub words: WordList,
+    pub sentences: SentenceList,
+    pub stories: StoryList,
 }
 
 #[derive(Debug, Clone)]
@@ -155,7 +212,26 @@ impl Content {
             let mut alphabet: Alphabet = read_json(&dir.join("alphabet.json"))?;
             let mut words: WordList = read_json(&dir.join("words.json"))?;
             link_audio_files(&dir.join("audio"), &mut alphabet, &mut words);
-            by_language.insert(lang.code.clone(), LanguageContent { alphabet, words });
+            // Meningar och sagor är valfria filer.
+            let optional = |name: &str| dir.join(name).is_file();
+            let mut sentences: SentenceList = if optional("sentences.json") {
+                read_json(&dir.join("sentences.json"))?
+            } else {
+                SentenceList { language: lang.code.clone(), sentences: vec![] }
+            };
+            let mut stories: StoryList = if optional("stories.json") {
+                read_json(&dir.join("stories.json"))?
+            } else {
+                StoryList { language: lang.code.clone(), stories: vec![] }
+            };
+            let audio_dir = dir.join("audio");
+            for s in sentences.sentences.iter_mut().filter(|s| s.audio.is_none()) {
+                s.audio = find_audio(&audio_dir, &format!("sentence-{}", s.id));
+            }
+            for s in stories.stories.iter_mut().filter(|s| s.audio.is_none()) {
+                s.audio = find_audio(&audio_dir, &format!("story-{}", s.id));
+            }
+            by_language.insert(lang.code.clone(), LanguageContent { alphabet, words, sentences, stories });
         }
         let content = Content { root: root.to_path_buf(), languages, ui, by_language };
         content.validate()?;
@@ -204,6 +280,43 @@ impl Content {
                     return invalid(format!("{code}: ord {} saknar text", w.id));
                 }
             }
+            let known_word = |item: &str| item.strip_prefix("word:").is_some_and(|id| wids.contains(id));
+            let mut sids = HashSet::new();
+            for s in &lc.sentences.sentences {
+                if !sids.insert(s.id.as_str()) || !valid_slug(&s.id) {
+                    return invalid(format!("{code}: ogiltigt eller dubblett-menings-id {}", s.id));
+                }
+                if s.words.len() < 2 || s.words.iter().any(|w| w.trim().is_empty()) {
+                    return invalid(format!("{code}: meningen {} måste ha minst två ord", s.id));
+                }
+                if !matches!(s.level.as_str(), "6-9" | "10-15") {
+                    return invalid(format!("{code}: okänd nivå för meningen {}", s.id));
+                }
+            }
+            let mut stids = HashSet::new();
+            for st in &lc.stories.stories {
+                if !stids.insert(st.id.as_str()) || !valid_slug(&st.id) {
+                    return invalid(format!("{code}: ogiltigt eller dubblett-sago-id {}", st.id));
+                }
+                if !matches!(st.kind.as_str(), "story" | "song") || st.lines.is_empty() {
+                    return invalid(format!("{code}: sagan {} har okänd typ eller saknar rader", st.id));
+                }
+                for w in st.lines.iter().flat_map(|l| &l.words) {
+                    if w.text.trim().is_empty() {
+                        return invalid(format!("{code}: tomt ord i {}", st.id));
+                    }
+                    if let Some(item) = &w.item_id {
+                        if !known_word(item) {
+                            return invalid(format!("{code}: {} i {} finns inte i ordlistan", item, st.id));
+                        }
+                    }
+                    if let (Some(a), Some(b)) = (w.start, w.end) {
+                        if a < 0.0 || b < a {
+                            return invalid(format!("{code}: ogiltig tid för \"{}\" i {}", w.text, st.id));
+                        }
+                    }
+                }
+            }
         }
         Ok(())
     }
@@ -224,7 +337,8 @@ impl Content {
             "letter" => lc.alphabet.letters.iter().any(|l| l.id == id),
             "word" => lc.words.words.iter().any(|w| w.id == id),
             "recording" => uuid::Uuid::parse_str(id).is_ok(),
-            "sentence" | "story" => id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
+            "sentence" => lc.sentences.sentences.iter().any(|s| s.id == id),
+            "story" => lc.stories.stories.iter().any(|s| s.id == id),
             _ => false,
         }
     }
@@ -236,6 +350,8 @@ impl Content {
             .map(|lc| {
                 lc.alphabet.letters.iter().filter(|l| l.review != "ok").count()
                     + lc.words.words.iter().filter(|w| w.review != "ok").count()
+                    + lc.sentences.sentences.iter().filter(|s| s.review != "ok").count()
+                    + lc.stories.stories.iter().filter(|s| s.review != "ok").count()
             })
             .sum()
     }
@@ -249,13 +365,19 @@ pub const AUDIO_EXTENSIONS: [&str; 5] = ["mp3", "m4a", "ogg", "webm", "wav"];
 ///  - bokstav:  `letter-<bokstavs-id>.mp3` t.ex. `letter-alef.mp3`
 ///
 /// Ett uttryckligt `audio`-fält i JSON vinner alltid.
+fn valid_slug(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 80 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+fn find_audio(audio_dir: &Path, stem: &str) -> Option<String> {
+    AUDIO_EXTENSIONS
+        .iter()
+        .map(|ext| format!("{stem}.{ext}"))
+        .find(|name| audio_dir.join(name).is_file())
+}
+
 pub fn link_audio_files(audio_dir: &Path, alphabet: &mut Alphabet, words: &mut WordList) {
-    let find = |stem: &str| -> Option<String> {
-        AUDIO_EXTENSIONS
-            .iter()
-            .map(|ext| format!("{stem}.{ext}"))
-            .find(|name| audio_dir.join(name).is_file())
-    };
+    let find = |stem: &str| find_audio(audio_dir, stem);
     for l in alphabet.letters.iter_mut().filter(|l| l.audio.is_none()) {
         l.audio = find(&format!("letter-{}", l.id));
     }
@@ -348,6 +470,55 @@ mod tests {
     #[test]
     fn unreviewed_content_is_reported() {
         assert!(repo_content().review_backlog() > 0);
+    }
+
+    fn tr() -> Translations {
+        Translations { sv: "x".into(), en: "x".into() }
+    }
+
+    /// Testberättelse byggd av ord som redan finns i ordlistan (inget nytt persiskt innehåll).
+    fn test_story(item: &str, start: f32, end: f32) -> Story {
+        Story {
+            id: "test".into(), kind: "story".into(), title: "سلام".into(), title_translation: tr(), level: "6-9".into(),
+            emoji: "📖".into(), audio: None, review: "needs_review".into(),
+            lines: vec![StoryLine { translation: None, words: vec![
+                StoryWord { text: "سلام".into(), item_id: Some("word:salam".into()), start: Some(0.0), end: Some(0.5) },
+                StoryWord { text: "مامان".into(), item_id: Some(item.into()), start: Some(start), end: Some(end) },
+            ] }],
+        }
+    }
+
+    #[test]
+    fn stories_and_sentences_are_validated() {
+        let mut c = repo_content();
+        let fa = c.by_language.get_mut("fa-IR").unwrap();
+        fa.stories.stories.push(test_story("word:maman", 0.5, 1.0));
+        fa.sentences.sentences.push(Sentence {
+            id: "s1".into(), level: "10-15".into(), words: vec!["سلام".into(), "مامان".into()],
+            translation: tr(), emoji: "👋".into(), audio: None, review: "needs_review".into(),
+        });
+        assert!(c.validate().is_ok());
+        assert!(c.is_known_item("fa-IR", "story:test"));
+        assert!(c.is_known_item("fa-IR", "sentence:s1"));
+        assert!(!c.is_known_item("fa-IR", "story:finns-inte"));
+
+        let fa = c.by_language.get_mut("fa-IR").unwrap();
+        fa.stories.stories[0] = test_story("word:finns-inte", 0.5, 1.0);
+        assert!(c.validate().is_err(), "okänt ord i saga");
+        c.by_language.get_mut("fa-IR").unwrap().stories.stories[0] = test_story("word:maman", 2.0, 1.0);
+        assert!(c.validate().is_err(), "slut före start");
+        let fa = c.by_language.get_mut("fa-IR").unwrap();
+        fa.stories.stories.clear();
+        fa.sentences.sentences[0].words.truncate(1);
+        assert!(c.validate().is_err(), "mening med ett ord");
+    }
+
+    #[test]
+    fn missing_optional_files_give_empty_lists() {
+        let c = repo_content();
+        let fa = c.language("fa-IR").unwrap();
+        assert_eq!(fa.stories.language, "fa-IR");
+        assert_eq!(fa.sentences.language, "fa-IR");
     }
 
     #[test]

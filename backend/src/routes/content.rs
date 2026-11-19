@@ -1,4 +1,4 @@
-use crate::content::{Alphabet, LanguagesFile, UiStrings, WordList};
+use crate::content::{Alphabet, LanguagesFile, SentenceList, StoryList, UiStrings, WordList};
 use crate::error::{ApiError, ApiResult};
 use crate::AppState;
 use axum::extract::{Path, State};
@@ -30,6 +30,20 @@ pub async fn alphabet(State(state): State<AppState>, Path(lang): Path<String>) -
     responses((status = 200, body = WordList), (status = 404, body = crate::error::ErrorBody)))]
 pub async fn words(State(state): State<AppState>, Path(lang): Path<String>) -> ApiResult<Json<WordList>> {
     state.content.language(&lang).map(|l| Json(l.words.clone())).ok_or_else(ApiError::not_found)
+}
+
+/// Korta meningar för meningsbygge.
+#[utoipa::path(get, path = "/api/v1/content/{lang}/sentences", tag = "content", params(("lang" = String, Path, example = "fa-IR")),
+    responses((status = 200, body = SentenceList), (status = 404, body = crate::error::ErrorBody)))]
+pub async fn sentences(State(state): State<AppState>, Path(lang): Path<String>) -> ApiResult<Json<SentenceList>> {
+    state.content.language(&lang).map(|l| Json(l.sentences.clone())).ok_or_else(ApiError::not_found)
+}
+
+/// Sagor och sånger (med tider för text som följer uppläsningen).
+#[utoipa::path(get, path = "/api/v1/content/{lang}/stories", tag = "content", params(("lang" = String, Path, example = "fa-IR")),
+    responses((status = 200, body = StoryList), (status = 404, body = crate::error::ErrorBody)))]
+pub async fn stories(State(state): State<AppState>, Path(lang): Path<String>) -> ApiResult<Json<StoryList>> {
+    state.content.language(&lang).map(|l| Json(l.stories.clone())).ok_or_else(ApiError::not_found)
 }
 
 pub fn safe_audio_name(name: &str) -> bool {

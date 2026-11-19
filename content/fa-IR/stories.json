@@ -1,0 +1,5 @@
+{
+  "language": "fa-IR",
+  "_comment": "Sagor och sånger. Tom tills texter och inspelningar kommer från en modersmålstalare. Varje ord kan ha start/end (sekunder i berättelsens ljudfil) så att texten följer med uppläsningen. Format: se docs/DATAMODEL.md.",
+  "stories": []
+}

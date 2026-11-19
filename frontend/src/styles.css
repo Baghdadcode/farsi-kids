@@ -215,3 +215,19 @@ h1.label .fa { font-size: 2.2rem; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* Sagor och sånger */
+.story-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.story-card { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 12px 16px; border-radius: var(--radius); background: var(--surface); border: 2px solid var(--line); box-shadow: var(--shadow); text-decoration: none; color: var(--ink); }
+.story-card .example-emoji { grid-row: 1 / 3; }
+.story-title { font-size: 1.4rem; font-weight: 700; }
+.center-text { text-align: center; }
+.story-text { background: var(--surface); border-radius: var(--radius); padding: 16px; border: 1px solid var(--line); box-shadow: var(--shadow); }
+.story-line { margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
+.story-text.song .story-line { justify-content: center; }
+.story-word { font: inherit; font-size: 1.7rem; line-height: 1.6; border: 0; background: transparent; padding: 0 4px; border-radius: 8px; color: var(--ink); }
+.story-word.active { background: var(--accent-soft); color: var(--accent); }
+.line-translation { flex-basis: 100%; }
+.build-mode { max-width: 720px; margin: 12px auto 0; padding: 0 16px; }
+.build-answer.sentence { font-size: 1.9rem; }
+.build-tile.word-tile { width: auto; min-width: 60px; padding: 0 14px; font-size: 1.5rem; }

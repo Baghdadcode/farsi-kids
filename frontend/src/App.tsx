@@ -5,7 +5,7 @@ import { WordsPage } from './pages/WordsPage';
 import { ParentPage } from './pages/ParentPage';
 import { FamilyPage } from './pages/FamilyPage';
 import { BuildPage } from './pages/BuildPage';
-import { StoriesPage } from './pages/StoriesPage';
+import { StoriesPage, StoryPage } from './pages/StoriesPage';
 
 export function App() {
   return (
@@ -16,6 +16,7 @@ export function App() {
       <Route path="/words" element={<WordsPage />} />
       <Route path="/build" element={<BuildPage />} />
       <Route path="/stories" element={<StoriesPage />} />
+      <Route path="/stories/:id" element={<StoryPage />} />
       <Route path="/family" element={<FamilyPage />} />
       <Route path="/parent" element={<ParentPage />} />
       <Route path="*" element={<HomePage />} />

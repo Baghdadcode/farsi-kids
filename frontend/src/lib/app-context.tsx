@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Api, type Alphabet, type Child, type EventKind, type HelpLanguage, type Parent, type Recording, type UiStrings, type WordList } from './api';
+import { Api, type Alphabet, type Child, type EventKind, type HelpLanguage, type Parent, type Recording, type Sentence, type Story, type UiStrings, type WordList } from './api';
 import { availableVoices, chooseSource, playUrl, speak, type AudioSource } from './audio';
 import { localDate } from './persian';
 
@@ -31,6 +31,8 @@ export interface AppContextValue {
   alphabet: Alphabet | null;
   words: WordList | null;
   ui: UiStrings | null;
+  sentences: Sentence[];
+  stories: Story[];
   helpLanguage: HelpLanguage;
   contentError: string | null;
   parentUnlocked: boolean;
@@ -57,7 +59,9 @@ export function useApp(): AppContextValue {
   return v;
 }
 
-export function AppProvider({ children: kids, api: baseApi = new Api() }: { children: ReactNode; api?: Api }) {
+const DEFAULT_API = new Api();
+
+export function AppProvider({ children: kids, api: baseApi = DEFAULT_API }: { children: ReactNode; api?: Api }) {
   const [token, setToken] = useState<string | null>(() => load(TOKEN_KEY));
   const [parent, setParent] = useState<Parent | null>(null);
   const [childList, setChildList] = useState<Child[]>([]);
@@ -65,6 +69,8 @@ export function AppProvider({ children: kids, api: baseApi = new Api() }: { chil
   const [alphabet, setAlphabet] = useState<Alphabet | null>(null);
   const [words, setWords] = useState<WordList | null>(null);
   const [ui, setUi] = useState<UiStrings | null>(null);
+  const [sentences, setSentences] = useState<Sentence[]>([]);
+  const [stories, setStories] = useState<Story[]>([]);
   const [contentError, setContentError] = useState<string | null>(null);
   const [parentUnlocked, setParentUnlocked] = useState(false);
   const [recordings, setRecordings] = useState<Recording[]>([]);
@@ -80,9 +86,11 @@ export function AppProvider({ children: kids, api: baseApi = new Api() }: { chil
         setUi(u);
       })
       .catch((e) => setContentError(String(e?.message ?? e)));
-    // Innehållet är publikt och oberoende av inloggning.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseApi]);
+    // Meningar och sagor är valfria: saknas de visas en "kommer snart"-sida.
+    api.sentences(lang).then((s) => setSentences(s.sentences)).catch(() => setSentences([]));
+    api.stories(lang).then((s) => setStories(s.stories)).catch(() => setStories([]));
+    // Innehållet är publikt och oberoende av inloggning, så det laddas bara en gång.
+  }, [baseApi]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const reloadChildren = useCallback(async () => {
     const list = await api.children();
@@ -201,7 +209,7 @@ export function AppProvider({ children: kids, api: baseApi = new Api() }: { chil
   );
 
   const value: AppContextValue = {
-    api, token, parent, children: childList, activeChild, alphabet, words, ui, helpLanguage, contentError,
+    api, token, parent, children: childList, activeChild, alphabet, words, ui, sentences, stories, helpLanguage, contentError,
     parentUnlocked, recordings, t, signIn, signOut, forgetAccount, unlockParent,
     lockParent: () => setParentUnlocked(false), selectChild, reloadChildren, reloadRecordings, setHelpLanguage, record, play,
   };

@@ -6,7 +6,7 @@ import alphabet from '../../../content/fa-IR/alphabet.json';
 import words from '../../../content/fa-IR/words.json';
 import ui from '../../../content/ui.json';
 import { AppProvider } from '../lib/app-context';
-import type { Child, ChildSummary, Parent, Recording } from '../lib/api';
+import type { Child, ChildSummary, Parent, Recording, Sentence, Story } from '../lib/api';
 
 export const parent: Parent = {
   id: 'p1', email: 'f@exempel.se', help_language: 'sv', terms_version: 'v1',
@@ -51,6 +51,8 @@ export function fakeBackend(opts: {
   children?: Child[];
   summary?: ChildSummary;
   recordings?: Recording[];
+  sentences?: Sentence[];
+  stories?: Story[];
   overrides?: Record<string, Handler>;
 } = {}): FakeBackend {
   const calls: Call[] = [];
@@ -58,6 +60,8 @@ export function fakeBackend(opts: {
     'GET /api/v1/content/fa-IR/alphabet': () => alphabet,
     'GET /api/v1/content/fa-IR/words': () => words,
     'GET /api/v1/content/ui': () => ui,
+    'GET /api/v1/content/fa-IR/sentences': () => ({ language: 'fa-IR', sentences: opts.sentences ?? [] }),
+    'GET /api/v1/content/fa-IR/stories': () => ({ language: 'fa-IR', stories: opts.stories ?? [] }),
     'GET /api/v1/account': () => (opts.loggedIn === false ? { status: 401 } : parent),
     'GET /api/v1/children': () => opts.children ?? [child()],
     'GET /api/v1/recordings': () => opts.recordings ?? [],
