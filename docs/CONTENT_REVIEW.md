@@ -45,26 +45,26 @@ och lägg ljudfilen i `content/fa-IR/audio/` (fältet `audio`).
 
 | id | Ord | Translitteration | Betydelse | Källa | Ljudfil |
 |---|---|---|---|---|---|
-| maman | مامان 👩 | mâmân | mamma | projektbeskrivning | saknas: maman.mp3 |
-| baba | بابا 👨 | bâbâ | pappa | projektbeskrivning | saknas: baba.mp3 |
-| nan | نان 🫓 | nân | bröd | projektbeskrivning | saknas: nan.mp3 |
-| chai | چای 🍵 | chây | te | projektbeskrivning | saknas: chai.mp3 |
-| khale | خاله 👩‍🦱 | khâle | moster | projektbeskrivning | saknas: khale.mp3 |
-| amoo | عمو 👨‍🦱 | amu | farbror | projektbeskrivning | saknas: amoo.mp3 |
-| madarbozorg | مادربزرگ 👵 | mâdarbozorg | mormor/farmor | projektbeskrivning | saknas: madarbozorg.mp3 |
-| pedarbozorg | پدربزرگ 👴 | pedarbozorg | morfar/farfar | utkast | saknas: pedarbozorg.mp3 |
-| dayi | دایی 🧔 | dâyi | morbror | utkast | saknas: dayi.mp3 |
-| amme | عمه 👩‍🦰 | amme | faster | utkast | saknas: amme.mp3 |
-| khahar | خواهر 👧 | khâhar | syster | utkast | saknas: khahar.mp3 |
-| baradar | برادر 👦 | barâdar | bror | utkast | saknas: baradar.mp3 |
-| ab | آب 💧 | âb | vatten | utkast | saknas: ab.mp3 |
-| shir-milk | شیر 🥛 | shir | mjölk | utkast | saknas: shir-milk.mp3 |
-| berenj | برنج 🍚 | berenj | ris | utkast | saknas: berenj.mp3 |
-| panir | پنیر 🧀 | panir | ost | utkast | saknas: panir.mp3 |
-| khane | خانه 🏠 | khâne | hus, hem | utkast | saknas: khane.mp3 |
-| gol | گل 🌸 | gol | blomma | utkast | saknas: gol.mp3 |
-| salam | سلام 👋 | salâm | hej | utkast | saknas: salam.mp3 |
-| merci | مرسی 🙏 | mersi | tack | utkast | saknas: merci.mp3 |
+| maman | مامان 👩 | mâmân | mamma | projektbeskrivning | ✓ maman.m4a |
+| baba | بابا 👨 | bâbâ | pappa | projektbeskrivning | ✓ baba.m4a |
+| nan | نان 🫓 | nân | bröd | projektbeskrivning | ✓ nan.m4a |
+| chai | چای 🍵 | chây | te | projektbeskrivning | ✓ chai.m4a |
+| khale | خاله 👩‍🦱 | khâle | moster | projektbeskrivning | ✓ khale.m4a |
+| amoo | عمو 👨‍🦱 | amu | farbror | projektbeskrivning | ✓ amoo.m4a |
+| madarbozorg | مادربزرگ 👵 | mâdarbozorg | mormor/farmor | projektbeskrivning | ✓ madarbozorg.m4a |
+| pedarbozorg | پدربزرگ 👴 | pedarbozorg | morfar/farfar | utkast | ✓ pedarbozorg.m4a |
+| dayi | دایی 🧔 | dâyi | morbror | utkast | ✓ dayi.m4a |
+| amme | عمه 👩‍🦰 | amme | faster | utkast | ✓ amme.m4a |
+| khahar | خواهر 👧 | khâhar | syster | utkast | ✓ khahar.m4a |
+| baradar | برادر 👦 | barâdar | bror | utkast | ✓ baradar.m4a |
+| ab | آب 💧 | âb | vatten | utkast | ✓ ab.m4a |
+| shir-milk | شیر 🥛 | shir | mjölk | utkast | ✓ shir-milk.m4a |
+| berenj | برنج 🍚 | berenj | ris | utkast | ✓ berenj.m4a |
+| panir | پنیر 🧀 | panir | ost | utkast | ✓ panir.m4a |
+| khane | خانه 🏠 | khâne | hus, hem | utkast | ✓ khane.m4a |
+| gol | گل 🌸 | gol | blomma | utkast | ✓ gol.m4a |
+| salam | سلام 👋 | salâm | hej | utkast | ✓ salam.m4a |
+| merci | مرسی 🙏 | mersi | tack | utkast | ✓ merci.m4a |
 
 ## Gränssnittstexter (persiska)
 
