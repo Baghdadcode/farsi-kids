@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app-context';
 import type { ChildSummary } from '../lib/api';
 import { localDate, toPersianDigits } from '../lib/persian';
-import { Label, Stars, Sv, Tile } from '../components/common';
+import { Label, Stars, Sv } from '../components/common';
+import { Pishi } from '../components/Pishi';
 
 export function HomePage() {
   const { token, activeChild, children, selectChild, contentError } = useApp();
@@ -62,33 +63,69 @@ export function HomePage() {
 }
 
 function ChildHome() {
-  const { api, activeChild, selectChild } = useApp();
+  const { api, activeChild, selectChild, t } = useApp();
   const [summary, setSummary] = useState<ChildSummary | null>(null);
   useEffect(() => {
     if (activeChild) api.summary(activeChild.id, localDate()).then(setSummary).catch(() => setSummary(null));
   }, [api, activeChild]);
   if (!activeChild) return null;
   const older = activeChild.age_band === '10-15';
+  const greeting = t('pishi_greeting');
   return (
-    <main className="page">
+    <main className="page house">
       <header className="child-header">
         <button className="child-switch" onClick={() => selectChild(null)} aria-label="Byt profil">
           <span className="child-avatar small" aria-hidden="true">{activeChild.avatar}</span>
           <span dir="auto">{activeChild.nickname}</span>
         </button>
         <div className="badges">
-          <Stars n={summary?.stars ?? 0} />
-          <span className="streak" aria-label={`${summary?.streak.current ?? 0} dagar i rad`}>🔥 {toPersianDigits(summary?.streak.current ?? 0)}</span>
+          <span className="pill"><Stars n={summary?.stars ?? 0} /></span>
+          <span className="pill streak" aria-label={`${summary?.streak.current ?? 0} dagar i rad`}>🔥 {toPersianDigits(summary?.streak.current ?? 0)}</span>
         </div>
       </header>
-      <nav className="tiles" aria-label="Övningar">
-        <Tile to="/letters" emoji="✏️" k="letters" />
-        <Tile to="/words" emoji="🏠" k="words" />
-        {older && <Tile to="/build" emoji="🧱" k="build" />}
-        <Tile to="/stories" emoji="📖" k="stories" />
-        <Tile to="/family" emoji="🎙️" k="family" />
-        <Tile to="/parent" emoji="👪" k="parent" />
+
+      <div className="speech">
+        <span className="fa"><bdi>{activeChild.nickname}</bdi>! {greeting.fa}</span>
+        {greeting.help && <span className="help" dir="ltr">{greeting.help}</span>}
+      </div>
+
+      <nav className="room" aria-label="Övningar">
+        <div className="room-floor" aria-hidden="true" />
+        <Link to="/letters" className="room-item chalkboard-item">
+          <span className="chalkboard-mini" aria-hidden="true"><span className="big">ت</span><span>ب ا</span></span>
+          <Label k="letters" className="room-label" />
+        </Link>
+        <Link to="/words" className="room-item photos-item">
+          <span className="photos" aria-hidden="true">
+            <span className="photo tall">
+              <svg viewBox="0 0 44 52"><circle cx="22" cy="18" r="10" fill="#e0a67a" /><path d="M4 52 q18 -30 36 0z" fill="#5b7fd6" /></svg>
+            </span>
+            <span className="photo round">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#3f8fd0" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /></svg>
+            </span>
+          </span>
+          <Label k="words" className="room-label" />
+        </Link>
+        <Link to="/stories" className="room-item shelf-item">
+          <span className="bookshelf" aria-hidden="true">
+            {[['#c4404a', '#ffd166', '#3f8fd0', '#3fa57c'], ['#5b3c8c', '#f28c3a', '#e8506a'], ['#3fa57c', '#ffd166', '#c4404a']].map((row, i) => (
+              <span className="shelf" key={i}>
+                {row.map((c, j) => <span className="book" key={j} style={{ background: c, height: `${78 + ((i + j) % 3) * 9}%` }} />)}
+              </span>
+            ))}
+          </span>
+          <Label k="stories" className="room-label" />
+        </Link>
+        {older && (
+          <Link to="/build" className="room-item blocks-item">
+            <span className="blocks" aria-hidden="true"><span>ک</span><span>ل</span><span>م</span></span>
+            <Label k="build" className="room-label" />
+          </Link>
+        )}
+        <div className="rug" aria-hidden="true" />
+        <Pishi className="room-pishi" />
       </nav>
+
       {summary && summary.rewards.some((r) => r.earned) && (
         <section className="reward-strip" aria-label="Belöningar">
           {summary.rewards.filter((r) => r.earned).map((r) => (
@@ -96,6 +133,17 @@ function ChildHome() {
           ))}
         </section>
       )}
+
+      <details className="grownups">
+        <summary>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+          <Label k="grownups" />
+        </summary>
+        <div className="row">
+          <Link className="btn small" to="/parent">👪 <Label k="parent" /></Link>
+          <Link className="btn small" to="/family">🎙️ <Label k="family" /></Link>
+        </div>
+      </details>
     </main>
   );
 }

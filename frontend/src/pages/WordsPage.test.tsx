@@ -22,6 +22,13 @@ describe('ordlistan', () => {
     expect(screen.getByText('mâmân')).toBeInTheDocument();
   });
 
+  it('visar inte granskningsmärken för barnen', async () => {
+    fakeBackend();
+    renderApp(<WordsPage />, { route: '/words', path: '/words' });
+    await screen.findByText('مامان');
+    expect(screen.queryByText('behöver granskning')).not.toBeInTheDocument();
+  });
+
   it('spelar släktens inspelning och sparar "hört ord"', async () => {
     const backend = fakeBackend({
       recordings: [rec('maman', 'r1')],

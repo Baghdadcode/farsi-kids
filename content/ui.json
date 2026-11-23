@@ -23,6 +23,9 @@
     "form_final": { "fa": "آخر", "sv": "Slut", "en": "Final" },
     "streak": { "fa": "روزهای پشت سر هم", "sv": "Dagar i rad", "en": "Day streak" },
     "stars": { "fa": "ستاره‌ها", "sv": "Stjärnor", "en": "Stars" },
-    "check": { "fa": "بررسی", "sv": "Kolla", "en": "Check" }
+    "check": { "fa": "بررسی", "sv": "Kolla", "en": "Check" },
+    "pishi_greeting": { "fa": "بیا با هم بازی کنیم!", "sv": "Kom, vi leker! Tryck på något i Pishis rum.", "en": "Let's play! Tap something in Pishi's room." },
+    "grownups": { "fa": "بزرگ‌ترها", "sv": "För vuxna", "en": "For grown-ups" },
+    "great_writing": { "fa": "خیلی خوب نوشتی!", "sv": "Du skrev jättefint!", "en": "Great writing!" }
   }
 }

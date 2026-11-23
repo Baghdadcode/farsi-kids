@@ -62,7 +62,7 @@ export function SentenceBuilder({ seed }: { seed: number }) {
   };
 
   return (
-    <main className="page">
+    <main className="page house">
       <TopBar title={<Label k="build" />} />
       <Sv className="muted">Mening {toPersianDigits(index % sentences.length + 1)} / {toPersianDigits(sentences.length)}</Sv>
       <div className="example-card">
@@ -131,7 +131,7 @@ function WordBuilder({ seed }: { seed: number }) {
   };
 
   return (
-    <main className="page">
+    <main className="page house">
       <TopBar title={<Label k="build" />} />
       <Sv className="muted">Ord {toPersianDigits(index % words.words.length + 1)} / {toPersianDigits(words.words.length)}</Sv>
       <button className="example-card" onClick={() => play(`word:${word.id}`, word.word, word.audio)}>
