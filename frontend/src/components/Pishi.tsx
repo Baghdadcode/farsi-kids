@@ -1,63 +1,133 @@
-/** Pishi, appens katt. Ritad i SVG så att den skalar och inte kräver bildfiler. */
+import type { PishiJoy, PishiStage } from '../lib/pishi';
+
+/** Pishi, appens persiska katt med röd mössa. Ritad i SVG så att den skalar utan bildfiler. */
 export type PishiMood = 'happy' | 'cheer';
 
-const ORANGE = '#f28c3a';
-const STRIPE = '#d96f22';
-const CREAM = '#fff1e0';
+const FUR = '#ebe7ef';
+const FUR_SHADE = '#cdc6d6';
+const FUR_LIGHT = '#fbf9fd';
+const EYE = '#e0902a';
 const INK = '#2a2233';
+const HAT = '#d33a3a';
+const HAT_DARK = '#a82a2a';
 
-function Head({ mood }: { mood: PishiMood }) {
+/** Kropp, ögon och svans per steg: en kattunge har stort huvud, stora ögon och liten kropp. */
+const SHAPE: Record<PishiStage, { body: number; eye: number; tail: number }> = {
+  0: { body: 26, eye: 11.5, tail: 0.6 },
+  1: { body: 32, eye: 10.5, tail: 0.75 },
+  2: { body: 38, eye: 9.5, tail: 0.9 },
+  3: { body: 44, eye: 9, tail: 1 },
+};
+
+/** Ett fluffigt moln: en cirkel med små tofsar runt kanten. */
+function Fluff({ cx, cy, r, fill, tufts = 22, tuft = 0.13 }: { cx: number; cy: number; r: number; fill: string; tufts?: number; tuft?: number }) {
+  const t = r * tuft;
+  return (
+    <g fill={fill}>
+      <circle cx={cx} cy={cy} r={r} />
+      {Array.from({ length: tufts }, (_, i) => {
+        const a = (i / tufts) * Math.PI * 2;
+        return <circle key={i} cx={cx + Math.cos(a) * r} cy={cy + Math.sin(a) * r} r={t} />;
+      })}
+    </g>
+  );
+}
+
+function Sparkle({ x, y, s }: { x: number; y: number; s: number }) {
+  return <path d={`M${x} ${y - s} Q${x} ${y} ${x + s} ${y} Q${x} ${y} ${x} ${y + s} Q${x} ${y} ${x - s} ${y} Q${x} ${y} ${x} ${y - s}Z`} fill="#ffc83d" />;
+}
+
+function Face({ stage, mood, joy }: { stage: PishiStage; mood: PishiMood; joy: PishiJoy }) {
+  const e = SHAPE[stage].eye;
+  const cheer = mood === 'cheer';
   return (
     <>
-      <path d="M18 50 L22 8 L50 30 Z" fill={ORANGE} />
-      <path d="M102 50 L98 8 L70 30 Z" fill={ORANGE} />
-      <path d="M25 40 L27 18 L42 31 Z" fill="#ffb3a7" />
-      <path d="M95 40 L93 18 L78 31 Z" fill="#ffb3a7" />
-      <ellipse cx="60" cy="62" rx="48" ry="42" fill={ORANGE} />
-      <path d="M60 22 v12 M49 24 l2 10 M71 24 l-2 10" stroke={STRIPE} strokeWidth="4" strokeLinecap="round" />
-      <ellipse cx="60" cy="79" rx="22" ry="16" fill={CREAM} />
-      {mood === 'cheer' ? (
-        <>
-          <path d="M35 58 q7 -9 14 0 M71 58 q7 -9 14 0" stroke={INK} strokeWidth="3.5" fill="none" strokeLinecap="round" />
-          <path d="M55 70 h10 l-5 6 z" fill="#e86a7a" />
-          <path d="M50 78 q10 12 20 0 z" fill="#c2405a" />
-        </>
+      {cheer ? (
+        <path d={`M${64 - e} 90 q${e} -${e * 1.2} ${e * 2} 0 M${96 - e} 90 q${e} -${e * 1.2} ${e * 2} 0`} stroke={INK} strokeWidth="3.5" fill="none" strokeLinecap="round" />
       ) : (
         <>
-          <ellipse cx="42" cy="58" rx="7" ry="9" fill={INK} />
-          <ellipse cx="78" cy="58" rx="7" ry="9" fill={INK} />
-          <circle cx="44.5" cy="54.5" r="2.6" fill="#fff" />
-          <circle cx="80.5" cy="54.5" r="2.6" fill="#fff" />
-          <path d="M55 70 h10 l-5 6 z" fill="#e86a7a" />
-          <path d="M60 76 q-5 7 -11 3 M60 76 q5 7 11 3" stroke={INK} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+          {[64, 96].map((x) => (
+            <g key={x}>
+              <circle cx={x} cy={88} r={e} fill={EYE} />
+              <circle cx={x} cy={89} r={e * 0.55} fill={INK} />
+              <circle cx={x + e * 0.3} cy={88 - e * 0.35} r={e * 0.25} fill="#fff" />
+            </g>
+          ))}
         </>
       )}
-      <circle cx="29" cy="74" r="6" fill="#ff8f7a" opacity="0.55" />
-      <circle cx="91" cy="74" r="6" fill="#ff8f7a" opacity="0.55" />
+      <path d="M76.5 100 h7 l-3.5 4 z" fill="#e58a9a" />
+      {cheer || joy === 2 ? (
+        <path d="M72 106 q8 10 16 0 z" fill="#c2405a" />
+      ) : joy === 1 ? (
+        <path d="M80 104 q-4 5 -8 2 M80 104 q4 5 8 2" stroke={INK} strokeWidth="2" fill="none" strokeLinecap="round" />
+      ) : (
+        <path d="M75 106 h10" stroke={INK} strokeWidth="2" strokeLinecap="round" />
+      )}
+      {(cheer || joy > 0) && (
+        <>
+          <circle cx="54" cy="102" r="6" fill="#ff9aa8" opacity="0.5" />
+          <circle cx="106" cy="102" r="6" fill="#ff9aa8" opacity="0.5" />
+        </>
+      )}
     </>
   );
 }
 
-/** Bara huvudet – för små ytor (t.ex. bredvid ett "Bra jobbat"). */
-export function PishiHead({ mood = 'happy', size = 80, className }: { mood?: PishiMood; size?: number; className?: string }) {
+function Head({ stage, mood, joy }: { stage: PishiStage; mood: PishiMood; joy: PishiJoy }) {
   return (
-    <svg className={className} width={size} height={(size * 110) / 120} viewBox="0 0 120 110" aria-hidden="true">
-      <Head mood={mood} />
+    <>
+      {/* Små, runda öron långt isär – typiskt för persiska katter */}
+      <path d="M36 70 Q34 40 58 50 Z" fill={FUR_SHADE} />
+      <path d="M124 70 Q126 40 102 50 Z" fill={FUR_SHADE} />
+      <path d="M41 64 Q41 48 54 53 Z" fill="#f4b8c0" />
+      <path d="M119 64 Q119 48 106 53 Z" fill="#f4b8c0" />
+      <Fluff cx={80} cy={90} r={44} fill={FUR_SHADE} tufts={24} tuft={0.12} />
+      <Fluff cx={80} cy={88} r={42} fill={FUR} tufts={24} tuft={0.11} />
+      <Fluff cx={80} cy={104} r={17} fill={FUR_LIGHT} tufts={12} tuft={0.18} />
+      <Face stage={stage} mood={mood} joy={joy} />
+      {/* Röd mössa med tofs */}
+      <g transform="rotate(-10 80 56)">
+        <path d="M44 62 Q80 2 116 62 Z" fill={HAT} />
+        <path d="M40 58 Q80 46 120 58 L121 68 Q80 56 39 68 Z" fill={HAT_DARK} />
+        <circle cx="80" cy="30" r="9" fill="#fff6e8" />
+      </g>
+    </>
+  );
+}
+
+/** Hela katten. `stage` 0 = kattunge … 3 = vuxen; `joy` gör den gladare. */
+export function Pishi({ mood = 'happy', stage = 3, joy = 1, className }: { mood?: PishiMood; stage?: PishiStage; joy?: PishiJoy; className?: string }) {
+  const s = SHAPE[stage];
+  const bodyY = 176 - s.body;
+  return (
+    <svg className={className} viewBox="0 0 160 210" aria-hidden="true">
+      <g transform={`translate(${80 + s.body * 0.8} ${bodyY + s.body * 0.55}) scale(${s.tail})`}>
+        {[[0, 0, 13], [12, -16, 14], [18, -36, 14], [14, -56, 12], [4, -70, 10]].map(([x, y, r], i) => (
+          <circle key={i} cx={x} cy={y} r={r} fill={i % 2 ? FUR : FUR_SHADE} />
+        ))}
+      </g>
+      <Fluff cx={80} cy={bodyY + 2} r={s.body} fill={FUR_SHADE} tufts={22} />
+      <Fluff cx={80} cy={bodyY} r={s.body - 1} fill={FUR} tufts={22} />
+      <Fluff cx={80} cy={bodyY - s.body * 0.25} r={s.body * 0.5} fill={FUR_LIGHT} tufts={12} tuft={0.18} />
+      <ellipse cx={80 - s.body * 0.4} cy={bodyY + s.body} rx={s.body * 0.3} ry="7" fill={FUR_LIGHT} />
+      <ellipse cx={80 + s.body * 0.4} cy={bodyY + s.body} rx={s.body * 0.3} ry="7" fill={FUR_LIGHT} />
+      <Head stage={stage} mood={mood} joy={joy} />
+      {(mood === 'cheer' || joy === 2) && (
+        <>
+          <Sparkle x={20} y={70} s={8} />
+          <Sparkle x={144} y={40} s={6} />
+          <Sparkle x={150} y={110} s={5} />
+        </>
+      )}
     </svg>
   );
 }
 
-/** Hela katten, sittande med halsduk. */
-export function Pishi({ mood = 'happy', className }: { mood?: PishiMood; className?: string }) {
+/** Bara huvudet – för små ytor (t.ex. bredvid ett "Bra jobbat"). */
+export function PishiHead({ mood = 'happy', stage = 3, size = 80, className }: { mood?: PishiMood; stage?: PishiStage; size?: number; className?: string }) {
   return (
-    <svg className={className} viewBox="0 -24 120 184" aria-hidden="true">
-      <path d="M96 140 q34 -8 18 -46" stroke={ORANGE} strokeWidth="10" fill="none" strokeLinecap="round" />
-      <ellipse cx="60" cy="128" rx="40" ry="34" fill={ORANGE} />
-      <ellipse cx="60" cy="132" rx="22" ry="24" fill={CREAM} />
-      <ellipse cx="44" cy="158" rx="12" ry="7" fill="#f9a35f" />
-      <ellipse cx="76" cy="158" rx="12" ry="7" fill="#f9a35f" />
-      <Head mood={mood} />
-      <path d="M30 100 q30 14 60 0 l-4 10 q-26 10 -52 0z" fill="#3fa57c" />
+    <svg className={className} width={size} height={size} viewBox="28 4 104 140" aria-hidden="true">
+      <Head stage={stage} mood={mood} joy={mood === 'cheer' ? 2 : 1} />
     </svg>
   );
 }

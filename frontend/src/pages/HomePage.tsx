@@ -5,6 +5,7 @@ import type { ChildSummary } from '../lib/api';
 import { localDate, toPersianDigits } from '../lib/persian';
 import { Label, Stars, Sv } from '../components/common';
 import { Pishi } from '../components/Pishi';
+import { daysToNextStage, pishiJoy, pishiStage, STAGE_DAYS } from '../lib/pishi';
 
 export function HomePage() {
   const { token, activeChild, children, selectChild, contentError } = useApp();
@@ -71,6 +72,10 @@ function ChildHome() {
   if (!activeChild) return null;
   const older = activeChild.age_band === '10-15';
   const greeting = t('pishi_greeting');
+  const longest = Math.max(summary?.streak.longest ?? 0, summary?.streak.current ?? 0);
+  const stage = pishiStage(longest);
+  const joy = pishiJoy(summary?.streak.current ?? 0, summary?.streak.active_today ?? false);
+  const toNext = daysToNextStage(longest);
   return (
     <main className="page house">
       <header className="child-header">
@@ -123,8 +128,20 @@ function ChildHome() {
           </Link>
         )}
         <div className="rug" aria-hidden="true" />
-        <Pishi className="room-pishi" />
+        <Pishi className={`room-pishi stage-${stage}`} stage={stage} joy={joy} />
       </nav>
+
+      <section className="pishi-growth" aria-label="Pishi växer" data-testid="pishi-growth" data-stage={stage}>
+        <div className="growth-steps" aria-hidden="true">
+          {STAGE_DAYS.map((_, i) => <span key={i} className={i <= stage ? 'on' : ''} />)}
+        </div>
+        <Label k={`pishi_stage_${stage}`} className="growth-name" />
+        {toNext !== null && (
+          <span className="growth-next">
+            {toPersianDigits(toNext)} <Label k="pishi_days_to_grow" />
+          </span>
+        )}
+      </section>
 
       {summary && summary.rewards.some((r) => r.earned) && (
         <section className="reward-strip" aria-label="Belöningar">

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { child, fakeBackend, renderApp, stubMedia } from '../test/harness';
+import { child, fakeBackend, renderApp, stubMedia, summary } from '../test/harness';
 import { HomePage } from './HomePage';
 import { BuildPage } from './BuildPage';
 import { shuffle, splitLetters } from '../lib/build';
@@ -55,6 +55,16 @@ describe('startsidan', () => {
     const grownups = document.querySelector('details.grownups')!;
     expect(grownups.querySelector('a[href="/parent"]')).not.toBeNull();
     expect(grownups.querySelector('a[href="/family"]')).not.toBeNull();
+  });
+
+  it('Pishi är kattunge utan serie och fullvuxen efter en vecka', async () => {
+    fakeBackend();
+    const { unmount } = renderApp(<HomePage />);
+    expect(await screen.findByTestId('pishi-growth')).toHaveAttribute('data-stage', '0');
+    unmount();
+    fakeBackend({ summary: summary({ streak: { current: 7, longest: 9, active_today: true } }) });
+    renderApp(<HomePage />);
+    await waitFor(() => expect(screen.getByTestId('pishi-growth')).toHaveAttribute('data-stage', '3'));
   });
 
   it('visar ordbygge bara för 10–15', async () => {
