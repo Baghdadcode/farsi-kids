@@ -191,8 +191,9 @@ export function ChildProgress({ child, summary, totalLetters, totalWords, onStar
       <header className="progress-head">
         <span className="child-avatar small" aria-hidden="true">{child.avatar}</span>
         <div>
-          <strong dir="auto">{child.nickname}</strong>
-          <Sv as="span" className="muted"> · {child.age_band === '6-9' ? '6–9 år' : '10–15 år'}</Sv>
+          {/* Egna rader: smeknamnet kan vara persiskt och åldern svensk – blandat på en rad kastar riktningen om. */}
+          <strong dir="auto" style={{ display: 'block' }}>{child.nickname}</strong>
+          <Sv as="span" className="muted">{child.age_band === '6-9' ? '6–9 år' : '10–15 år'}</Sv>
         </div>
         <button className="btn primary small" onClick={onStart}><Sv as="span">Starta barnläge</Sv></button>
       </header>
