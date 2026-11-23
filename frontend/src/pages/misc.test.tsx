@@ -45,6 +45,18 @@ describe('startsidan', () => {
     expect(backend.calls.filter((c) => c.path === '/api/v1/account')).toHaveLength(1);
   });
 
+  it('lägger förälder och släktläge bakom "för vuxna" i stället för bland barnens rutor', async () => {
+    fakeBackend();
+    renderApp(<HomePage />);
+    await screen.findByRole('link', { name: /حروف الفبا/ });
+    const nav = screen.getByRole('navigation', { name: 'Övningar' });
+    expect(nav.querySelector('a[href="/parent"]')).toBeNull();
+    expect(nav.querySelector('a[href="/family"]')).toBeNull();
+    const grownups = document.querySelector('details.grownups')!;
+    expect(grownups.querySelector('a[href="/parent"]')).not.toBeNull();
+    expect(grownups.querySelector('a[href="/family"]')).not.toBeNull();
+  });
+
   it('visar ordbygge bara för 10–15', async () => {
     fakeBackend();
     const { unmount } = renderApp(<HomePage />);

@@ -5,6 +5,7 @@ import { distinctForms, letterForm, localDate, toPersianDigits, type FormName } 
 import { Label, ReviewBadge, TopBar } from '../components/common';
 import { FONT_FAMILY, TraceCanvas, type Evaluator } from '../components/TraceCanvas';
 import type { TraceResult } from '../lib/trace';
+import { PishiHead } from '../components/Pishi';
 
 function useTracedLetters(): [Set<string>, (id: string) => void] {
   const { api, activeChild } = useApp();
@@ -21,7 +22,7 @@ export function LettersPage() {
   const [done] = useTracedLetters();
   if (!alphabet) return <main className="page center">…</main>;
   return (
-    <main className="page">
+    <main className="page house">
       <TopBar title={<Label k="letters" />} />
       <ol className="letter-grid">
         {alphabet.letters.map((l) => (
@@ -89,7 +90,7 @@ export function LetterPage({ evaluate }: { evaluate?: Evaluator }) {
   };
 
   return (
-    <main className="page">
+    <main className="page house">
       <TopBar back="/letters" title={<span className="letter-title">{toPersianDigits(letter.order)} · <span dir="ltr">{letter.name_translit}</span></span>} />
 
       <div className="form-tabs" role="tablist" aria-label="Bokstavens former">
@@ -102,23 +103,29 @@ export function LetterPage({ evaluate }: { evaluate?: Evaluator }) {
       </div>
 
       <Label k="trace_hint" className="hint" />
-      <TraceCanvas
-        text={letterForm(letter.char, letter.joining, form)}
-        ageBand={ageBand}
-        onResult={onResult}
-        evaluate={evaluate}
-        resetKey={resetKey}
-        label={t('trace_hint').help || t('trace_hint').fa}
-      />
+      <div className="chalkboard">
+        <TraceCanvas
+          text={letterForm(letter.char, letter.joining, form)}
+          ageBand={ageBand}
+          onResult={onResult}
+          evaluate={evaluate}
+          resetKey={resetKey}
+          label={t('trace_hint').help || t('trace_hint').fa}
+          guideColor="rgba(244, 241, 230, 0.26)"
+          inkColor="rgba(255, 249, 225, 0.95)"
+        />
+        <div className="chalk-tray" aria-hidden="true"><span /><span /><span /></div>
+      </div>
 
       <div className="trace-feedback" aria-live="polite">
-        {result?.passed && (
-          <div className="success">
-            <span className="confetti" aria-hidden="true">🎉</span>
-            <Label k="well_done" />
+        {result && (
+          <div className={`pishi-says ${result.passed ? 'success' : ''}`}>
+            <PishiHead mood={result.passed ? 'cheer' : 'happy'} size={72} />
+            <div className="bubble">
+              {result.passed ? <Label k="well_done" /> : <Label k="try_again" />}
+            </div>
           </div>
         )}
-        {result && !result.passed && <Label k="try_again" className="muted" />}
       </div>
 
       <div className="row">

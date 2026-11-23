@@ -96,9 +96,12 @@ interface Props {
   /** Ökas för att sudda. */
   resetKey?: number;
   label: string;
+  /** Färg på bokstaven som ska spåras och på det barnet ritar (t.ex. krita på svarta tavlan). */
+  guideColor?: string;
+  inkColor?: string;
 }
 
-export function TraceCanvas({ text, ageBand, onResult, evaluate = evaluateWithCanvas, resetKey = 0, label }: Props) {
+export function TraceCanvas({ text, ageBand, onResult, evaluate = evaluateWithCanvas, resetKey = 0, label, guideColor, inkColor = 'rgba(232, 116, 59, 0.85)' }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const guideRef = useRef<HTMLCanvasElement>(null);
   const inkRef = useRef<HTMLCanvasElement>(null);
@@ -145,21 +148,21 @@ export function TraceCanvas({ text, ageBand, onResult, evaluate = evaluateWithCa
 
   const redrawInk = useCallback(() => {
     const ctx = prepare(inkRef.current);
-    if (ctx) drawStrokes(ctx, strokes.current, inkWidth(size), 'rgba(232, 116, 59, 0.85)');
+    if (ctx) drawStrokes(ctx, strokes.current, inkWidth(size), inkColor);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [size]);
+  }, [size, inkColor]);
 
   useEffect(() => {
     const ctx = prepare(guideRef.current);
     if (ctx && fontReady) {
       // Hjälplinje (baslinjen) och bokstaven som ska spåras.
       const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-      drawGlyph(ctx, text, size, dark ? 'rgba(120, 220, 200, 0.35)' : 'rgba(31, 122, 109, 0.28)');
+      drawGlyph(ctx, text, size, guideColor ?? (dark ? 'rgba(120, 220, 200, 0.35)' : 'rgba(31, 122, 109, 0.28)'));
     }
     strokes.current = [];
     redrawInk();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, size, fontReady, resetKey]);
+  }, [text, size, fontReady, resetKey, guideColor]);
 
   const point = (e: React.PointerEvent): Point => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();

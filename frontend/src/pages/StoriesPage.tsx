@@ -20,7 +20,7 @@ export function StoriesPage() {
     );
   }
   return (
-    <main className="page">
+    <main className="page house">
       <TopBar title={<Label k="stories" />} />
       <ul className="story-list">
         {stories.map((s) => (
@@ -133,7 +133,7 @@ export function StoryReader({ story }: { story: Story }) {
 
   let flat = -1;
   return (
-    <main className="page">
+    <main className="page house">
       <TopBar back="/stories" title={<span style={{ fontFamily: FONT_FAMILY }}>{story.title}</span>} />
       <span className="help center-text" dir="ltr">{story.title_translation[helpLanguage]}</span>
       <ReviewBadge status={story.review} />

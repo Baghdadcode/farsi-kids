@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../lib/app-context';
 import { toPersianDigits } from '../lib/persian';
 
@@ -41,29 +41,14 @@ export function Stars({ n }: { n: number }) {
   );
 }
 
-export function Tile({ to, emoji, k, disabled }: { to: string; emoji: string; k: string; disabled?: boolean }) {
-  if (disabled) {
-    return (
-      <div className="tile tile-disabled" aria-disabled="true">
-        <span className="tile-emoji" aria-hidden="true">{emoji}</span>
-        <Label k={k} />
-      </div>
-    );
-  }
-  return (
-    <Link className="tile" to={to}>
-      <span className="tile-emoji" aria-hidden="true">{emoji}</span>
-      <Label k={k} />
-    </Link>
-  );
-}
-
 /** Svenska texter i förälderns vy: följer textens egen riktning inom RTL-layouten. */
 export function Sv({ children, as: Tag = 'p', className }: { children: ReactNode; as?: 'p' | 'span' | 'h2' | 'h3' | 'li' | 'label' | 'div'; className?: string }) {
   return <Tag className={`sv ${className ?? ''}`} dir="auto">{children}</Tag>;
 }
 
+/** Visas bara för en förälder som låst upp föräldraläget – barnen ska inte se granskningsstatus. */
 export function ReviewBadge({ status }: { status: string }) {
-  if (status === 'ok') return null;
+  const { parentUnlocked } = useApp();
+  if (status === 'ok' || !parentUnlocked) return null;
   return <span className="review-badge" dir="ltr" title="Persiskt innehåll som väntar på granskning av modersmålstalare">behöver granskning</span>;
 }

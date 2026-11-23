@@ -26,7 +26,7 @@ export function WordsPage() {
   };
 
   return (
-    <main className="page">
+    <main className="page house">
       <TopBar title={<Label k="words" />} />
       <div className="chips" role="group" aria-label="Kategorier">
         <button className={`chip ${!category ? 'active' : ''}`} onClick={() => setCategory(null)}>✨</button>
@@ -46,7 +46,7 @@ export function WordsPage() {
                 <span className="word-fa" style={{ fontFamily: FONT_FAMILY }}>{w.word}</span>
                 {(showTranslit || revealed.has(w.id)) && <span className="translit" dir="ltr">{w.translit}</span>}
                 <span className="help" dir="ltr">{w.meaning[helpLanguage]}</span>
-                <span className="sound-state" aria-hidden="true">{hasRecording ? '🔊' : '🔇'}</span>
+                {hasRecording && <span className="sound-state" aria-hidden="true">🔊</span>}
                 <ReviewBadge status={w.review} />
               </button>
               {missing === w.id && (
