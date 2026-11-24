@@ -8,7 +8,7 @@
     "build": { "fa": "کلمه‌سازی", "sv": "Bygg ord", "en": "Build words" },
     "stories": { "fa": "قصه‌ها", "sv": "Sagor och sånger", "en": "Stories and songs" },
     "family": { "fa": "خانواده", "sv": "Släktläge", "en": "Family mode" },
-    "parent": { "fa": "پدر و مادر", "sv": "Förälder", "en": "Parent" },
+    "parent": { "fa": "حساب من", "sv": "Mitt konto", "en": "My account" },
     "trace_hint": { "fa": "با انگشت روی حرف بکش", "sv": "Spåra bokstaven med fingret", "en": "Trace the letter with your finger" },
     "well_done": { "fa": "آفرین!", "sv": "Bra jobbat!", "en": "Well done!" },
     "try_again": { "fa": "دوباره امتحان کن", "sv": "Försök igen", "en": "Try again" },

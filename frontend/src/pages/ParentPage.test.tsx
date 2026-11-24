@@ -23,7 +23,7 @@ describe('förälderns vy', () => {
     await userEvent.click(submit);
     await waitFor(() => {
       const reg = backend.calls.find((c) => c.path === '/api/v1/auth/register');
-      expect(reg?.body).toMatchObject({ email: 'f@exempel.se', accept_terms: true });
+      expect(reg?.body).toMatchObject({ email: 'f@exempel.se', accept_terms: true, age_confirmed: true });
     });
     expect(localStorage.getItem('farsi.token')).toBe('ny');
   });
@@ -64,6 +64,24 @@ describe('förälderns vy', () => {
     await waitFor(() => {
       const call = backend.calls.find((c) => c.method === 'POST' && c.path === '/api/v1/children');
       expect(call?.body).toMatchObject({ nickname: 'Dara', age_band: '6-9', guardian_consent: true });
+    });
+  });
+
+  it('låter kontoinnehavaren lägga till en egen profil utan målsmans samtycke', async () => {
+    const backend = fakeBackend({
+      children: [],
+      overrides: { 'POST /api/v1/children': () => ({ id: 'c2' }) },
+    });
+    renderApp(<ParentPage />, { route: '/parent', path: '/parent' });
+    await userEvent.type(await screen.findByLabelText('Lösenord'), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Öppna' }));
+    await userEvent.type(await screen.findByLabelText(/Smeknamn/), 'Bamdad');
+    await userEvent.click(screen.getByRole('radio', { name: 'Jag själv' }));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Lägg till' }));
+    await waitFor(() => {
+      const call = backend.calls.find((c) => c.method === 'POST' && c.path === '/api/v1/children');
+      expect(call?.body).toMatchObject({ nickname: 'Bamdad', age_band: 'adult', guardian_consent: false });
     });
   });
 

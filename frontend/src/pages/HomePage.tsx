@@ -25,10 +25,10 @@ export function HomePage() {
       <main className="page center welcome sticker-page">
         <WelcomeStickers />
         <WelcomeTitle />
-        <Sv>Lär dig läsa och skriva persiska – spåra bokstäver, lyssna på ord från hemmet och samla klistermärken.</Sv>
-        <Sv className="muted">En förälder skapar kontot. Barn behöver ingen egen inloggning.</Sv>
+        <Sv>Lär dig läsa och skriva persiska – spåra bokstäver, lyssna på ord från hemmet och samla klistermärken. För barn, och för alla vuxna som vill lära sig.</Sv>
+        <Sv className="muted">Den som skapar kontot ska vara 13 år eller äldre. Barn får en egen profil i kontot, utan inloggning.</Sv>
         <Link className="btn primary big" to="/parent">
-          <Sv as="span">Förälder: logga in eller skapa konto</Sv>
+          <Sv as="span">Logga in eller skapa konto</Sv>
         </Link>
       </main>
     );
@@ -40,8 +40,8 @@ export function HomePage() {
         <WelcomeTitle />
         {children.length === 0 ? (
           <>
-            <Sv>Lägg till en barnprofil i förälderns vy för att börja.</Sv>
-            <Link className="btn primary" to="/parent"><Sv as="span">Till förälderns vy</Sv></Link>
+            <Sv>Lägg till en profil för dig själv eller ett barn för att börja.</Sv>
+            <Link className="btn primary" to="/parent"><Sv as="span">Till mitt konto</Sv></Link>
           </>
         ) : (
           <>
@@ -105,7 +105,7 @@ function ChildHome() {
   }, [api, activeChild]);
   const [outfit] = useOutfit(activeChild?.id, summary?.stars ?? 0);
   if (!activeChild) return null;
-  const older = activeChild.age_band === '10-15';
+  const older = activeChild.age_band !== '6-9';
   const greeting = t('pishi_greeting');
   const longest = Math.max(summary?.streak.longest ?? 0, summary?.streak.current ?? 0);
   const stage = pishiStage(longest);

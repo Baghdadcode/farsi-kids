@@ -5,6 +5,7 @@ import { distinctForms, letterForm, localDate, toPersianDigits, type FormName } 
 import { Label, ReviewBadge, TopBar } from '../components/common';
 import { FONT_FAMILY, TraceCanvas, type Evaluator } from '../components/TraceCanvas';
 import type { TraceResult } from '../lib/trace';
+import { learningLevel } from '../lib/api';
 import { PishiHead } from '../components/Pishi';
 import { pishiStage, type PishiStage } from '../lib/pishi';
 import { useOutfit } from '../lib/wardrobe';
@@ -66,14 +67,15 @@ export function LetterPage({ evaluate }: { evaluate?: Evaluator }) {
   const index = alphabet?.letters.findIndex((l) => l.id === id) ?? -1;
   const letter = index >= 0 ? alphabet!.letters[index] : undefined;
   const forms = useMemo(() => (letter ? distinctForms(letter.joining) : []), [letter]);
-  const ageBand = activeChild?.age_band ?? '6-9';
+  const band = activeChild?.age_band ?? '6-9';
+  const ageBand = learningLevel(band);
 
   useEffect(() => {
     setForm('isolated');
     setResult(null);
     setAudioMissing(false);
-    setShowTranslit(ageBand === '6-9');
-  }, [id, ageBand]);
+    setShowTranslit(band !== '10-15');
+  }, [id, band]);
 
   if (!alphabet) return <main className="page center">…</main>;
   if (!letter) return <main className="page center"><Link to="/letters">←</Link></main>;
@@ -162,7 +164,7 @@ export function LetterPage({ evaluate }: { evaluate?: Evaluator }) {
         </div>
       </section>
       {audioMissing && (
-        <p className="sv notice" dir="auto">Inget ljud ännu. Be en förälder eller släkting spela in ordet i släktläget 🎙️.</p>
+        <p className="sv notice" dir="auto">Inget ljud ännu. Be en vuxen eller släkting spela in ordet i släktläget 🎙️.</p>
       )}
 
       <nav className="row between">

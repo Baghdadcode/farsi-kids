@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../lib/app-context';
-import { ApiError, type AgeBand, type Child, type ChildSummary } from '../lib/api';
+import { ApiError, type Child, type ChildSummary, type ProfileBand } from '../lib/api';
 import { localDate, toPersianDigits } from '../lib/persian';
 import { Label, Sv, TopBar } from '../components/common';
 
@@ -23,11 +23,11 @@ export function ParentPage() {
 export function PrivacySummary() {
   return (
     <details className="privacy">
-      <summary><Sv as="span">Så hanterar vi barnens uppgifter</Sv></summary>
+      <summary><Sv as="span">Så hanterar vi uppgifterna</Sv></summary>
       <ul>
-        <Sv as="li">Bara föräldern har ett konto (e-post och lösenord). Barn har ingen egen inloggning.</Sv>
-        <Sv as="li">Barnprofiler innehåller bara smeknamn, åldersgrupp (6–9 eller 10–15) och en emoji – inga riktiga namn eller födelsedatum.</Sv>
-        <Sv as="li">Vi sparar vilka bokstäver och ord barnet övat på och vilken dag, för att visa framsteg och serier.</Sv>
+        <Sv as="li">Bara den som skapar kontot har en inloggning (e-post och lösenord) och måste vara 13 år eller äldre. Barn har ingen egen inloggning utan en profil i en vuxens konto.</Sv>
+        <Sv as="li">Profiler innehåller bara smeknamn, åldersgrupp (6–9, 10–15 eller egen profil) och en emoji – inga riktiga namn eller födelsedatum.</Sv>
+        <Sv as="li">Vi sparar vilka bokstäver och ord som övats och vilken dag, för att visa framsteg och serier.</Sv>
         <Sv as="li">Släktinspelningar sparas på servern tills du raderar dem.</Sv>
         <Sv as="li">Inga annonser, ingen spårning, inga analysverktyg, inga tredjepartstjänster. Teckensnittet ligger på vår egen server.</Sv>
         <Sv as="li">Du kan när som helst exportera all data eller radera kontot med allt innehåll.</Sv>
@@ -52,7 +52,7 @@ function AuthForms() {
     setError(null);
     setBusy(true);
     try {
-      const res = mode === 'login' ? await api.login(email, password) : await api.register(email, password, accept);
+      const res = mode === 'login' ? await api.login(email, password) : await api.register(email, password, accept, accept);
       await signIn(res.token, res.parent);
       navigate('/parent');
     } catch (err) {
@@ -81,7 +81,7 @@ function AuthForms() {
             <PrivacySummary />
             <Sv as="label" className="check-row">
               <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} required />
-              Jag är vuxen, har läst hur uppgifterna hanteras och godkänner villkoren.
+              Jag är 13 år eller äldre, har läst hur uppgifterna hanteras och godkänner villkoren.
             </Sv>
           </>
         )}
@@ -109,7 +109,7 @@ export function ParentGate() {
           setError(errorText(err));
         }
       }}>
-        <Sv>Bara för vuxna: skriv förälderns lösenord.</Sv>
+        <Sv>Bara för vuxna: skriv kontots lösenord.</Sv>
         <Sv as="label">Lösenord
           <input type="password" dir="ltr" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </Sv>
@@ -147,7 +147,7 @@ function ParentDashboard() {
     <main className="page">
       <TopBar title={<Label k="parent" />} />
       <Sv as="h2">Framsteg</Sv>
-      {children.length === 0 && <Sv className="muted">Inga barnprofiler än. Lägg till en nedan.</Sv>}
+      {children.length === 0 && <Sv className="muted">Inga profiler än. Lägg till en för dig själv eller ett barn nedan.</Sv>}
       <div className="summary-list">
         {children.map((c) => (
           <ChildProgress key={c.id} child={c} summary={summaries[c.id]} totalLetters={alphabet?.letters.length ?? 32} totalWords={words?.words.length ?? 20} onStart={() => start(c)} />
@@ -193,9 +193,9 @@ export function ChildProgress({ child, summary, totalLetters, totalWords, onStar
         <div>
           {/* Egna rader: smeknamnet kan vara persiskt och åldern svensk – blandat på en rad kastar riktningen om. */}
           <strong dir="auto" style={{ display: 'block' }}>{child.nickname}</strong>
-          <Sv as="span" className="muted">{child.age_band === '6-9' ? '6–9 år' : '10–15 år'}</Sv>
+          <Sv as="span" className="muted">{BAND_LABEL[child.age_band]}</Sv>
         </div>
-        <button className="btn primary small" onClick={onStart}><Sv as="span">Starta barnläge</Sv></button>
+        <button className="btn primary small" onClick={onStart}><Sv as="span">Börja öva</Sv></button>
       </header>
       {!summary ? <Sv className="muted">Laddar…</Sv> : (
         <>
@@ -232,18 +232,19 @@ export function ChildProgress({ child, summary, totalLetters, totalWords, onStar
 function AddChild({ onAdded }: { onAdded: () => void }) {
   const { api } = useApp();
   const [nickname, setNickname] = useState('');
-  const [ageBand, setAgeBand] = useState<AgeBand>('6-9');
+  const [ageBand, setAgeBand] = useState<ProfileBand>('6-9');
+  const self = ageBand === 'adult';
   const [avatar, setAvatar] = useState(AVATARS[0]);
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <section className="card">
-      <Sv as="h3">Lägg till barn</Sv>
+      <Sv as="h3">Lägg till en profil</Sv>
       <form className="form" onSubmit={async (e) => {
         e.preventDefault();
         setError(null);
         try {
-          await api.createChild(nickname, ageBand, avatar, consent);
+          await api.createChild(nickname, ageBand, avatar, !self && consent);
           setNickname('');
           setConsent(false);
           onAdded();
@@ -251,15 +252,15 @@ function AddChild({ onAdded }: { onAdded: () => void }) {
           setError(errorText(err));
         }
       }}>
-        <Sv as="label">Smeknamn (inte barnets riktiga namn)
+        <Sv as="label">{self ? 'Smeknamn' : 'Smeknamn (inte barnets riktiga namn)'}
           <input dir="auto" maxLength={30} required value={nickname} onChange={(e) => setNickname(e.target.value)} />
         </Sv>
         <fieldset className="segmented">
-          <legend className="sv" dir="auto">Ålder</legend>
-          {(['6-9', '10-15'] as AgeBand[]).map((a) => (
+          <legend className="sv" dir="auto">Vem ska öva?</legend>
+          {(['6-9', '10-15', 'adult'] as ProfileBand[]).map((a) => (
             <label key={a} className={ageBand === a ? 'active' : ''}>
               <input type="radio" name="age" value={a} checked={ageBand === a} onChange={() => setAgeBand(a)} />
-              <span dir="ltr">{a === '6-9' ? '6–9' : '10–15'}</span>
+              <span dir="auto">{BAND_CHOICE[a]}</span>
             </label>
           ))}
         </fieldset>
@@ -268,10 +269,12 @@ function AddChild({ onAdded }: { onAdded: () => void }) {
             <button type="button" key={a} role="radio" aria-checked={avatar === a} className={avatar === a ? 'active' : ''} onClick={() => setAvatar(a)}>{a}</button>
           ))}
         </div>
-        <Sv as="label" className="check-row">
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
-          Jag är barnets vårdnadshavare och samtycker till att appen sparar barnets framsteg enligt beskrivningen ovan.
-        </Sv>
+        {!self && (
+          <Sv as="label" className="check-row">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
+            Jag är barnets vårdnadshavare och samtycker till att appen sparar barnets framsteg enligt beskrivningen ovan.
+          </Sv>
+        )}
         {error && <Sv className="error">{error}</Sv>}
         <button className="btn primary" type="submit"><Sv as="span">Lägg till</Sv></button>
       </form>
@@ -331,3 +334,6 @@ function PrivacyControls() {
     </section>
   );
 }
+
+const BAND_LABEL: Record<ProfileBand, string> = { '6-9': '6–9 år', '10-15': '10–15 år', adult: 'Egen profil' };
+const BAND_CHOICE: Record<ProfileBand, string> = { '6-9': 'Barn 6–9', '10-15': 'Barn 10–15', adult: 'Jag själv' };

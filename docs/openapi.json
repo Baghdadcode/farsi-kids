@@ -158,7 +158,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "Logga in som förälder.",
+        "summary": "Logga in.",
         "operationId": "login",
         "requestBody": {
           "content": {
@@ -218,7 +218,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "Skapa föräldrakonto.",
+        "summary": "Skapa konto (13 år eller äldre).",
         "operationId": "register",
         "requestBody": {
           "content": {
@@ -1118,7 +1118,7 @@
         "properties": {
           "age_band": {
             "type": "string",
-            "description": "`6-9` eller `10-15`."
+            "description": "`6-9`, `10-15` eller `adult` (kontoinnehavarens egen profil)."
           },
           "avatar": {
             "type": "string"
@@ -1214,8 +1214,7 @@
         "type": "object",
         "required": [
           "nickname",
-          "age_band",
-          "guardian_consent"
+          "age_band"
         ],
         "properties": {
           "age_band": {
@@ -1229,7 +1228,7 @@
           },
           "guardian_consent": {
             "type": "boolean",
-            "description": "Måste vara `true`: jag är vårdnadshavare och samtycker till behandlingen\nav barnets uppgifter (krävs för barn under 13 år enligt GDPR art. 8)."
+            "description": "Måste vara `true` för en barnprofil: jag är vårdnadshavare och samtycker till\nbehandlingen av barnets uppgifter (krävs för barn under 13 år enligt GDPR art. 8).\nBehövs inte för en egen profil (`age_band` = `adult`)."
           },
           "language_code": {
             "type": "string"
@@ -1698,12 +1697,17 @@
         "required": [
           "email",
           "password",
-          "accept_terms"
+          "accept_terms",
+          "age_confirmed"
         ],
         "properties": {
           "accept_terms": {
             "type": "boolean",
-            "description": "Föräldern måste godkänna villkor och integritetspolicy."
+            "description": "Kontoinnehavaren måste godkänna villkor och integritetspolicy."
+          },
+          "age_confirmed": {
+            "type": "boolean",
+            "description": "Måste vara `true`: jag är 13 år eller äldre (yngre barn får en profil\ni en vuxens konto i stället för ett eget konto)."
           },
           "email": {
             "type": "string"

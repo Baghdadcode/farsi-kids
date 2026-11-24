@@ -16,8 +16,11 @@ pub struct RegisterRequest {
     pub email: String,
     /// Minst 10 tecken.
     pub password: String,
-    /// Föräldern måste godkänna villkor och integritetspolicy.
+    /// Kontoinnehavaren måste godkänna villkor och integritetspolicy.
     pub accept_terms: bool,
+    /// Måste vara `true`: jag är 13 år eller äldre (yngre barn får en profil
+    /// i en vuxens konto i stället för ett eget konto).
+    pub age_confirmed: bool,
     /// Hjälpspråk i gränssnittet: `sv` eller `en`.
     #[serde(default = "default_help_language")]
     pub help_language: String,
@@ -85,12 +88,15 @@ fn check_help_language(l: &str) -> ApiResult<()> {
     if matches!(l, "sv" | "en") { Ok(()) } else { Err(ApiError::bad_request("help_language måste vara sv eller en")) }
 }
 
-/// Skapa föräldrakonto.
+/// Skapa konto (13 år eller äldre).
 #[utoipa::path(post, path = "/api/v1/auth/register", tag = "auth", request_body = RegisterRequest,
     responses((status = 201, body = SessionResponse), (status = 400, body = crate::error::ErrorBody), (status = 409, body = crate::error::ErrorBody)))]
 pub async fn register(State(state): State<AppState>, Json(req): Json<RegisterRequest>) -> ApiResult<(StatusCode, Json<SessionResponse>)> {
     if !req.accept_terms {
         return Err(ApiError::bad_request("Villkoren måste godkännas"));
+    }
+    if !req.age_confirmed {
+        return Err(ApiError::bad_request("Du måste vara 13 år eller äldre för att skapa ett konto"));
     }
     let email = req.email.trim().to_lowercase();
     if !auth::validate_email(&email) {
@@ -118,7 +124,7 @@ pub async fn register(State(state): State<AppState>, Json(req): Json<RegisterReq
     Ok((StatusCode::CREATED, Json(SessionResponse { token, parent: load_parent(&state, id).await? })))
 }
 
-/// Logga in som förälder.
+/// Logga in.
 #[utoipa::path(post, path = "/api/v1/auth/login", tag = "auth", request_body = LoginRequest,
     responses((status = 200, body = SessionResponse), (status = 401, body = crate::error::ErrorBody)))]
 pub async fn login(State(state): State<AppState>, Json(req): Json<LoginRequest>) -> ApiResult<Json<SessionResponse>> {

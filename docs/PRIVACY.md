@@ -4,8 +4,8 @@ Underlag för integritetspolicy. Ska granskas juridiskt innan appen används pub
 
 ## Principer
 
-- **Bara föräldrar har konton.** Barnet loggar aldrig in och lämnar inga uppgifter själv. Barnläget körs på förälderns enhet med förälderns session; förälderns vy och släktläget skyddas av en föräldraspärr (lösenordet).
-- **Målsmans samtycke.** En barnprofil kan inte skapas utan att föräldern intygar att den är vårdnadshavare och samtycker (`guardian_consent_at`, `consent_version`). Det gäller alla åldrar i appen, vilket täcker kravet i GDPR art. 8 för barn under 13 år (svensk åldersgräns).
+- **Bara den som är 13 år eller äldre har ett konto.** Kontoinnehavaren intygar vid registreringen att hen är 13 år eller äldre (svensk åldersgräns för eget samtycke) och kan vara förälder, annan vuxen eller lärare. Kontoinnehavaren kan öva på en egen profil (`age_band = adult`). Barn loggar aldrig in och lämnar inga uppgifter själv; barnläget körs på kontoinnehavarens enhet och session, och kontovyn och släktläget skyddas av en spärr för vuxna (lösenordet).
+- **Målsmans samtycke.** En barnprofil (6–9, 10–15) kan inte skapas utan att kontoinnehavaren intygar att den är vårdnadshavare och samtycker (`guardian_consent_at`, `consent_version`), vilket täcker kravet i GDPR art. 8 för barn under 13 år. För en egen profil är `guardian_consent_at` tidpunkten för kontoinnehavarens eget samtycke. En egen profil kan inte ändras till en barnprofil eller tvärtom.
 - **Minimal data.** Smeknamn i stället för namn, åldersgrupp i stället för födelsedatum, emoji i stället för foto. Inga IP-adresser, enhets-id eller platser sparas. Nginx-accessloggen är avstängd.
 - **Inga annonser, ingen spårning.** Inga analysverktyg, inga SDK:er från tredje part, inga externa skript, typsnitt eller CDN. Content-Security-Policy tillåter bara den egna servern.
 - **Talsyntes** används bara om rösten körs lokalt på enheten (`localService`). Molnröster används aldrig.

@@ -15,7 +15,7 @@ docker compose up --build
 - Dator: <http://localhost:8080>
 - Mobil i samma wifi: `https://<datorns-ip>:8443` (självsignerat certifikat – godkänn varningen). HTTPS krävs för mikrofon (släktläget) och för att installera appen. Spårning och lyssning fungerar även på `http://<datorns-ip>:8080`.
 
-Första gången: **Förälder → Skapa konto → Lägg till barn** (med samtycke) → **Starta barnläge**.
+Första gången: **Logga in eller skapa konto** (13 år eller äldre) → **Lägg till en profil** (dig själv, eller ett barn med samtycke) → **Börja öva**.
 
 ### Ljud
 
@@ -85,4 +85,4 @@ API-specen serveras också på `/api/openapi.json`.
 
 ## Integritet i korthet
 
-Föräldern skapar kontot, barn har bara en profil med smeknamn och åldersgrupp, målsmans samtycke krävs, inga annonser, ingen spårning, inga externa resurser (teckensnittet levereras av appen själv), export och radering av all data. Mer i [docs/PRIVACY.md](docs/PRIVACY.md).
+Den som skapar kontot är 13 år eller äldre (förälder, annan vuxen eller lärare), barn har bara en profil med smeknamn och åldersgrupp, målsmans samtycke krävs, inga annonser, ingen spårning, inga externa resurser (teckensnittet levereras av appen själv), export och radering av all data. Mer i [docs/PRIVACY.md](docs/PRIVACY.md).

@@ -22,10 +22,10 @@ describe('dokumentet', () => {
 });
 
 describe('startsidan', () => {
-  it('visar inloggning för förälder när ingen är inloggad', async () => {
+  it('visar inloggning när ingen är inloggad', async () => {
     fakeBackend({ loggedIn: false });
     renderApp(<HomePage />, { token: '', childId: null });
-    expect(await screen.findByRole('link', { name: /Förälder/ })).toHaveAttribute('href', '/parent');
+    expect(await screen.findByRole('link', { name: /Logga in eller skapa konto/ })).toHaveAttribute('href', '/parent');
   });
 
   it('låter barnet välja profil utan inloggning', async () => {

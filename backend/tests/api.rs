@@ -50,7 +50,7 @@ fn unique_email() -> String {
 async fn register(app: &axum::Router) -> (String, String) {
     let email = unique_email();
     let (s, v) = call(app, Method::POST, "/api/v1/auth/register", None,
-        Some(json!({"email": email, "password": "ett-langt-losenord", "accept_terms": true}))).await;
+        Some(json!({"email": email, "password": "ett-langt-losenord", "accept_terms": true, "age_confirmed": true}))).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     (v["token"].as_str().unwrap().to_string(), email)
 }
@@ -63,15 +63,20 @@ fn today() -> String {
 async fn registration_requires_terms_and_valid_input() {
     let Some((app, _)) = setup().await else { return };
     let (s, _) = call(&app, Method::POST, "/api/v1/auth/register", None,
-        Some(json!({"email": unique_email(), "password": "ett-langt-losenord", "accept_terms": false}))).await;
+        Some(json!({"email": unique_email(), "password": "ett-langt-losenord", "accept_terms": false, "age_confirmed": true}))).await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
     let (s, _) = call(&app, Method::POST, "/api/v1/auth/register", None,
-        Some(json!({"email": unique_email(), "password": "kort", "accept_terms": true}))).await;
+        Some(json!({"email": unique_email(), "password": "kort", "accept_terms": true, "age_confirmed": true}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+
+    // Den som skapar ett konto måste vara 13 år eller äldre.
+    let (s, _) = call(&app, Method::POST, "/api/v1/auth/register", None,
+        Some(json!({"email": unique_email(), "password": "ett-langt-losenord", "accept_terms": true, "age_confirmed": false}))).await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
 
     let (_, email) = register(&app).await;
     let (s, _) = call(&app, Method::POST, "/api/v1/auth/register", None,
-        Some(json!({"email": email.to_uppercase(), "password": "ett-langt-losenord", "accept_terms": true}))).await;
+        Some(json!({"email": email.to_uppercase(), "password": "ett-langt-losenord", "accept_terms": true, "age_confirmed": true}))).await;
     assert_eq!(s, StatusCode::CONFLICT);
 
     let (s, _) = call(&app, Method::POST, "/api/v1/auth/login", None, Some(json!({"email": email, "password": "fel-losenord!"}))).await;
@@ -242,4 +247,31 @@ async fn content_and_openapi_are_public() {
     let (s, v) = call(&app, Method::GET, "/api/openapi.json", None, None).await;
     assert_eq!(s, StatusCode::OK);
     assert!(v["openapi"].as_str().unwrap().starts_with("3."));
+}
+
+#[tokio::test]
+async fn account_holder_can_learn_on_own_profile_without_guardian_consent() {
+    let Some((app, _)) = setup().await else { return };
+    let (t, _) = register(&app).await;
+
+    let (s, me) = call(&app, Method::POST, "/api/v1/children", Some(&t),
+        Some(json!({"nickname": "Bamdad", "age_band": "adult"}))).await;
+    assert_eq!(s, StatusCode::CREATED, "{me}");
+    assert_eq!(me["age_band"], "adult");
+    let id = me["id"].as_str().unwrap().to_string();
+
+    // En egen profil kan inte göras om till en barnprofil (som kräver samtycke), eller tvärtom.
+    let (s, _) = call(&app, Method::PATCH, &format!("/api/v1/children/{id}"), Some(&t), Some(json!({"age_band": "6-9"}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (_, kid) = call(&app, Method::POST, "/api/v1/children", Some(&t),
+        Some(json!({"nickname": "Sara", "age_band": "6-9", "guardian_consent": true}))).await;
+    let kid_id = kid["id"].as_str().unwrap().to_string();
+    let (s, _) = call(&app, Method::PATCH, &format!("/api/v1/children/{kid_id}"), Some(&t), Some(json!({"age_band": "adult"}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, _) = call(&app, Method::PATCH, &format!("/api/v1/children/{kid_id}"), Some(&t), Some(json!({"age_band": "10-15"}))).await;
+    assert_eq!(s, StatusCode::OK);
+
+    let (s, v) = call(&app, Method::POST, &format!("/api/v1/children/{id}/events"), Some(&t),
+        Some(json!({"kind": "letter_traced", "item_id": "letter:alef", "score": 90, "local_date": today()}))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
 }
