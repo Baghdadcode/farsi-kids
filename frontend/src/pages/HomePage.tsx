@@ -6,7 +6,7 @@ import { localDate, toPersianDigits } from '../lib/persian';
 import { LanguageSwitch, Label, Stars, Sv } from '../components/common';
 import { TapPishi } from '../components/Pishi';
 import { StickerLink } from '../components/StickerLink';
-import { daysToNextStage, pishiJoy, pishiStage, STAGE_DAYS } from '../lib/pishi';
+import { pishiJoy, pishiStage } from '../lib/pishi';
 import { useOutfit } from '../lib/wardrobe';
 
 export function HomePage() {
@@ -112,7 +112,6 @@ function ChildHome() {
   const longest = Math.max(summary?.streak.longest ?? 0, summary?.streak.current ?? 0);
   const stage = pishiStage(longest);
   const joy = pishiJoy(summary?.streak.current ?? 0, summary?.streak.active_today ?? false);
-  const toNext = daysToNextStage(longest);
 
   // Klistermärkesboken: varje spårad bokstav blir ett klistermärke (de senaste i alfabetsordning).
   const traced = new Set(summary?.letters_traced ?? []);
@@ -142,15 +141,8 @@ function ChildHome() {
       </div>
 
       <section className="pishi-growth" aria-label={tr("Pishi växer", "Pishi is growing")} data-testid="pishi-growth" data-stage={stage}>
-        <div className="growth-steps" aria-hidden="true">
-          {STAGE_DAYS.map((_, i) => <span key={i} className={i <= stage ? 'on' : ''} />)}
-        </div>
-        <Label k={`pishi_stage_${stage}`} className="growth-name" />
-        {toNext !== null && (
-          <span className="growth-next">
-            {toPersianDigits(toNext)} <Label k="pishi_days_to_grow" />
-          </span>
-        )}
+        <span className="growth-flame" aria-hidden="true">🔥</span>
+        <Label k={stage === 3 ? 'pishi_grown' : 'pishi_grow_hint'} className="growth-name" />
       </section>
 
       <section className="sticker-book" aria-label={tr("Klistermärkesboken", "Sticker book")}>
