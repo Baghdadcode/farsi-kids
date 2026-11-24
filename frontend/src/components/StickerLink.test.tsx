@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StickerLink } from './StickerLink';
-import { Pishi, PishiHead } from './Pishi';
+import { Pishi, PishiHead, TapPishi } from './Pishi';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -44,5 +44,20 @@ describe('Pishi', () => {
       expect(whole.querySelector(part), part).not.toBeNull();
     }
     expect(head.querySelector('.pishi-eyes')).not.toBeNull();
+  });
+});
+
+describe('tryck på Pishi', () => {
+  it('ler, hoppar och visar ett hjärta', async () => {
+    const { container } = render(<TapPishi label="Pishi" joy={0} />);
+    const button = screen.getByRole('button', { name: 'Pishi' });
+    expect(container.querySelector('.pishi-eyes')).not.toBeNull();
+    await userEvent.click(button);
+    expect(button).toHaveClass('smiling');
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    // Glada, slutna ögon i stället för öppna, och ett stort leende.
+    expect(container.querySelector('.pishi-eyes')).toBeNull();
+    expect(container.querySelector('.tap-heart')).not.toBeNull();
+    await waitFor(() => expect(button).not.toHaveClass('smiling'), { timeout: 3000 });
   });
 });

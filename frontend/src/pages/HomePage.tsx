@@ -4,7 +4,7 @@ import { useApp } from '../lib/app-context';
 import type { ChildSummary } from '../lib/api';
 import { localDate, toPersianDigits } from '../lib/persian';
 import { LanguageSwitch, Label, Stars, Sv } from '../components/common';
-import { Pishi } from '../components/Pishi';
+import { TapPishi } from '../components/Pishi';
 import { StickerLink } from '../components/StickerLink';
 import { daysToNextStage, pishiJoy, pishiStage, STAGE_DAYS } from '../lib/pishi';
 import { useOutfit } from '../lib/wardrobe';
@@ -85,13 +85,13 @@ function WelcomeTitle() {
 
 function WelcomeStickers() {
   return (
-    <div className="welcome-stickers" aria-hidden="true">
-      <span className="letter-sticker c-purple">ا</span>
-      <span className="letter-sticker c-teal">ب</span>
-      <span className="letter-sticker c-coral round">پ</span>
+    <div className="welcome-stickers">
+      <span className="letter-sticker c-purple" aria-hidden="true">ا</span>
+      <span className="letter-sticker c-teal" aria-hidden="true">ب</span>
+      <span className="letter-sticker c-coral round" aria-hidden="true">پ</span>
       <span className="polaroid">
-        <span className="tape" />
-        <Pishi stage={3} joy={2} outfit={{ body: 'shirt', head: 'hat' }} />
+        <span className="tape" aria-hidden="true" />
+        <TapPishi label="Pishi" stage={3} joy={2} outfit={{ body: 'shirt', head: 'hat' }} />
       </span>
     </div>
   );
@@ -134,9 +134,7 @@ function ChildHome() {
       </header>
 
       <div className="pishi-hello">
-        <Link to="/wardrobe" className={`hello-pishi stage-${stage}`} aria-label="Pishi">
-          <Pishi stage={stage} joy={joy} outfit={outfit} />
-        </Link>
+        <TapPishi className={`hello-pishi stage-${stage}`} label={tr("Pishi – tryck så ler han", "Pishi – tap to make him smile")} stage={stage} joy={joy} outfit={outfit} />
         <div className="speech">
           <span className="fa"><bdi>{activeChild.nickname}</bdi>! {greeting.fa}</span>
           {greeting.help && <span className="help" dir="ltr">{greeting.help}</span>}

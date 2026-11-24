@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { PishiJoy, PishiStage } from '../lib/pishi';
 import { DEFAULT_OUTFIT, type Outfit } from '../lib/wardrobe';
 
@@ -195,5 +195,33 @@ export function PishiHead({ mood = 'happy', stage = 3, size = 80, outfit = DEFAU
         <Head stage={stage} mood={mood} joy={mood === 'cheer' ? 2 : 1} outfit={{ ...outfit, neck: undefined }} />
       </g>
     </svg>
+  );
+}
+
+/** Hur länge Pishi ler efter ett tryck (ms). */
+export const SMILE_MS = 1800;
+
+/** Pishi som går att trycka på: han blundar glatt, ler stort, hoppar till och ett hjärta flyger upp. */
+export function TapPishi({ label, className, mood = 'happy', joy = 1, ...rest }: { label: string; className?: string; mood?: PishiMood; stage?: PishiStage; joy?: PishiJoy; outfit?: Outfit }) {
+  const [taps, setTaps] = useState(0);
+  const [smiling, setSmiling] = useState(false);
+  const timer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+  }, []);
+  const tap = () => {
+    setTaps((n) => n + 1);
+    setSmiling(true);
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setSmiling(false), SMILE_MS);
+  };
+  return (
+    <button type="button" className={`tap-pishi ${className ?? ''}${smiling ? ' smiling' : ''}`} aria-label={label} aria-pressed={smiling} onClick={tap}>
+      {/* Ny nyckel vid varje tryck startar om hoppet. */}
+      <span key={taps} className="tap-pishi-inner">
+        <Pishi {...rest} mood={smiling ? 'cheer' : mood} joy={smiling ? 2 : joy} />
+      </span>
+      {smiling && <span key={`h${taps}`} className="tap-heart" aria-hidden="true">♥</span>}
+    </button>
   );
 }
