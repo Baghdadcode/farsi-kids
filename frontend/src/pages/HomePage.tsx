@@ -22,10 +22,10 @@ export function HomePage() {
 
   if (!token) {
     return (
-      <main className="page center welcome">
-        <div className="hero-letter" aria-hidden="true">الف</div>
-        <Label k="app_title" as="h1" />
-        <Sv>Lär dig läsa och skriva persiska – spåra bokstäver, lyssna på ord från hemmet och följ dina framsteg.</Sv>
+      <main className="page center welcome sticker-page">
+        <WelcomeStickers />
+        <WelcomeTitle />
+        <Sv>Lär dig läsa och skriva persiska – spåra bokstäver, lyssna på ord från hemmet och samla klistermärken.</Sv>
         <Sv className="muted">En förälder skapar kontot. Barn behöver ingen egen inloggning.</Sv>
         <Link className="btn primary big" to="/parent">
           <Sv as="span">Förälder: logga in eller skapa konto</Sv>
@@ -36,8 +36,8 @@ export function HomePage() {
 
   if (!activeChild) {
     return (
-      <main className="page center">
-        <Label k="app_title" as="h1" />
+      <main className="page center sticker-page">
+        <WelcomeTitle />
         {children.length === 0 ? (
           <>
             <Sv>Lägg till en barnprofil i förälderns vy för att börja.</Sv>
@@ -64,8 +64,41 @@ export function HomePage() {
   return <ChildHome />;
 }
 
+
+/** "فارسی با پیشی" med Pishis namn i en egen färg (som ett klistermärke). */
+function WelcomeTitle() {
+  const { t } = useApp();
+  const s = t('welcome_title');
+  const [before, after] = s.fa.includes('پیشی') ? s.fa.split('پیشی') : [s.fa, null];
+  return (
+    <h1 className="label welcome-title">
+      <span className="fa">
+        {before}
+        {after !== null && <><span className="title-sticker">پیشی</span>{after}</>}
+      </span>
+      {s.help && <span className="help" dir="ltr">{s.help}</span>}
+    </h1>
+  );
+}
+
+function WelcomeStickers() {
+  return (
+    <div className="welcome-stickers" aria-hidden="true">
+      <span className="letter-sticker c-purple">ا</span>
+      <span className="letter-sticker c-teal">ب</span>
+      <span className="letter-sticker c-coral round">پ</span>
+      <span className="polaroid">
+        <span className="tape" />
+        <Pishi stage={3} joy={2} outfit={{ body: 'shirt', head: 'hat' }} />
+      </span>
+    </div>
+  );
+}
+
+const BOOK_SLOTS = 7;
+
 function ChildHome() {
-  const { api, activeChild, selectChild, t } = useApp();
+  const { api, activeChild, selectChild, alphabet, t } = useApp();
   const [summary, setSummary] = useState<ChildSummary | null>(null);
   useEffect(() => {
     if (activeChild) api.summary(activeChild.id, localDate()).then(setSummary).catch(() => setSummary(null));
@@ -78,8 +111,15 @@ function ChildHome() {
   const stage = pishiStage(longest);
   const joy = pishiJoy(summary?.streak.current ?? 0, summary?.streak.active_today ?? false);
   const toNext = daysToNextStage(longest);
+
+  // Klistermärkesboken: varje spårad bokstav blir ett klistermärke (de senaste i alfabetsordning).
+  const traced = new Set(summary?.letters_traced ?? []);
+  const letters = alphabet?.letters ?? [];
+  const stickers = letters.filter((l) => traced.has(l.id)).slice(-BOOK_SLOTS);
+  const empty = Math.max(0, BOOK_SLOTS - stickers.length);
+
   return (
-    <main className="page house">
+    <main className="page house sticker-page">
       <header className="child-header">
         <button className="child-switch" onClick={() => selectChild(null)} aria-label="Byt profil">
           <span className="child-avatar small" aria-hidden="true">{activeChild.avatar}</span>
@@ -91,49 +131,15 @@ function ChildHome() {
         </div>
       </header>
 
-      <div className="speech">
-        <span className="fa"><bdi>{activeChild.nickname}</bdi>! {greeting.fa}</span>
-        {greeting.help && <span className="help" dir="ltr">{greeting.help}</span>}
-      </div>
-
-      <nav className="room" aria-label="Övningar">
-        <div className="room-floor" aria-hidden="true" />
-        <Link to="/letters" className="room-item chalkboard-item">
-          <span className="chalkboard-mini" aria-hidden="true"><span className="big">ت</span><span>ب ا</span></span>
-          <Label k="letters" className="room-label" />
-        </Link>
-        <Link to="/words" className="room-item photos-item">
-          <span className="photos" aria-hidden="true">
-            <span className="photo tall">
-              <svg viewBox="0 0 44 52"><circle cx="22" cy="18" r="10" fill="#e0a67a" /><path d="M4 52 q18 -30 36 0z" fill="#5b7fd6" /></svg>
-            </span>
-            <span className="photo round">
-              <svg viewBox="0 0 24 24" fill="none" stroke="#3f8fd0" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /></svg>
-            </span>
-          </span>
-          <Label k="words" className="room-label" />
-        </Link>
-        <Link to="/stories" className="room-item shelf-item">
-          <span className="bookshelf" aria-hidden="true">
-            {[['#c4404a', '#ffd166', '#3f8fd0', '#3fa57c'], ['#5b3c8c', '#f28c3a', '#e8506a'], ['#3fa57c', '#ffd166', '#c4404a']].map((row, i) => (
-              <span className="shelf" key={i}>
-                {row.map((c, j) => <span className="book" key={j} style={{ background: c, height: `${78 + ((i + j) % 3) * 9}%` }} />)}
-              </span>
-            ))}
-          </span>
-          <Label k="stories" className="room-label" />
-        </Link>
-        {older && (
-          <Link to="/build" className="room-item blocks-item">
-            <span className="blocks" aria-hidden="true"><span>ک</span><span>ل</span><span>م</span></span>
-            <Label k="build" className="room-label" />
-          </Link>
-        )}
-        <div className="rug" aria-hidden="true" />
-        <Link to="/wardrobe" className={`room-pishi stage-${stage}`} aria-label="Pishi">
+      <div className="pishi-hello">
+        <Link to="/wardrobe" className={`hello-pishi stage-${stage}`} aria-label="Pishi">
           <Pishi stage={stage} joy={joy} outfit={outfit} />
         </Link>
-      </nav>
+        <div className="speech">
+          <span className="fa"><bdi>{activeChild.nickname}</bdi>! {greeting.fa}</span>
+          {greeting.help && <span className="help" dir="ltr">{greeting.help}</span>}
+        </div>
+      </div>
 
       <section className="pishi-growth" aria-label="Pishi växer" data-testid="pishi-growth" data-stage={stage}>
         <div className="growth-steps" aria-hidden="true">
@@ -147,10 +153,48 @@ function ChildHome() {
         )}
       </section>
 
-      <Link className="btn wardrobe-btn" to="/wardrobe">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 7a2 2 0 1 1 2-2" /><path d="M12 7v2L3 16a1.5 1.5 0 0 0 1 2.5h16a1.5 1.5 0 0 0 1-2.5L12 9" /></svg>
-        <Label k="wardrobe" />
-      </Link>
+      <section className="sticker-book" aria-label="Klistermärkesboken">
+        <div className="sticker-book-head">
+          <Label k="sticker_book" />
+          <span className="sticker-count">{toPersianDigits(traced.size)} / {toPersianDigits(letters.length || 32)}</span>
+        </div>
+        <div className="sticker-row">
+          {stickers.map((l, i) => (
+            <span key={l.id} className={`mini-sticker ${COLORS[i % COLORS.length]}`} title={l.name_translit}>{l.char}</span>
+          ))}
+          {Array.from({ length: empty }, (_, i) => <span key={`e${i}`} className="mini-sticker empty" aria-hidden="true" />)}
+        </div>
+      </section>
+
+      <nav className="sticker-grid" aria-label="Övningar">
+        <Link to="/letters" className="sticker-card c-teal">
+          <span className="tape" aria-hidden="true" />
+          <span className="sticker-glyph" aria-hidden="true">ت</span>
+          <Label k="letters" />
+        </Link>
+        <Link to="/words" className="sticker-card c-coral">
+          <span className="tape" aria-hidden="true" />
+          <svg className="sticker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /></svg>
+          <Label k="words" />
+        </Link>
+        <Link to="/stories" className="sticker-card c-purple">
+          <span className="tape" aria-hidden="true" />
+          <svg className="sticker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2z" /><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z" /></svg>
+          <Label k="stories" />
+        </Link>
+        {older && (
+          <Link to="/build" className="sticker-card c-blue">
+            <span className="tape" aria-hidden="true" />
+            <span className="sticker-glyph small" aria-hidden="true">کلم</span>
+            <Label k="build" />
+          </Link>
+        )}
+        <Link to="/wardrobe" className="sticker-card c-yellow">
+          <span className="tape" aria-hidden="true" />
+          <svg className="sticker-icon" viewBox="0 0 120 120" aria-hidden="true"><g transform="rotate(-12 60 60)"><path d="M18 80 Q20 14 62 16 Q102 18 102 80 Z" fill="#d8323a" /><rect x="10" y="74" width="100" height="18" rx="9" fill="#a8222a" /></g></svg>
+          <Label k="wardrobe" />
+        </Link>
+      </nav>
 
       {summary && summary.rewards.some((r) => r.earned) && (
         <section className="reward-strip" aria-label="Belöningar">
@@ -173,3 +217,5 @@ function ChildHome() {
     </main>
   );
 }
+
+const COLORS = ['c-purple', 'c-teal', 'c-coral', 'c-yellow', 'c-blue'];
