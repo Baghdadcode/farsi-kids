@@ -1,7 +1,6 @@
-use farsi_backend::{content::Content, router, ApiDoc, AppState};
+use farsi_backend::{content::Content, oauth::OAuthConfig, router, ApiDoc, AppState};
 use sqlx::postgres::PgPoolOptions;
 use std::path::PathBuf;
-use std::sync::Arc;
 use tower_http::trace::TraceLayer;
 use utoipa::OpenApi;
 
@@ -27,7 +26,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Rensa utgångna sessioner vid start (minimal data).
     sqlx::query("DELETE FROM sessions WHERE expires_at < now()").execute(&pool).await?;
 
-    let state = AppState { pool, content: Arc::new(content) };
+    sqlx::query("DELETE FROM oauth_states WHERE expires_at < now()").execute(&pool).await?;
+
+    let oauth = OAuthConfig::from_env();
+    tracing::info!(google = oauth.google.is_some(), apple = oauth.apple.is_some(), public_url = %oauth.public_url, "inloggningssätt");
+    let state = AppState::new(pool, content, oauth);
     let app = router(state).layer(TraceLayer::new_for_http());
 
     let addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:8000".into());

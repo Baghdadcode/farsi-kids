@@ -3,6 +3,11 @@
 import type { Joining } from './persian';
 
 export type AgeBand = '6-9' | '10-15';
+/** En profils nivå: barn (6–9, 10–15) eller kontoinnehavarens egen profil (13+). */
+export type ProfileBand = AgeBand | 'adult';
+
+/** Svårighetsnivå i övningarna: en egen profil övar som 10–15. */
+export const learningLevel = (band: ProfileBand): AgeBand => (band === '6-9' ? '6-9' : '10-15');
 export type HelpLanguage = 'sv' | 'en';
 
 export interface Translations { sv: string; en: string }
@@ -73,11 +78,19 @@ export interface Parent {
   terms_version: string;
   terms_accepted_at: string;
   created_at: string;
+  /** Kontot har ett lösenord (annars loggar man in med Google/Apple). */
+  has_password: boolean;
+  /** Kontot har en vuxen-PIN. */
+  has_pin: boolean;
+  /** Kopplade inloggningar. */
+  providers: OAuthProvider[];
 }
+export type OAuthProvider = 'google' | 'apple';
+export interface AuthProviders { google: boolean; apple: boolean }
 export interface Child {
   id: string;
   nickname: string;
-  age_band: AgeBand;
+  age_band: ProfileBand;
   language_code: string;
   avatar: string;
   guardian_consent_at: string;
@@ -165,13 +178,18 @@ export class Api {
   contentAudioUrl = (lang: string, file: string) => `${this.base}/api/v1/content/${lang}/audio/${encodeURIComponent(file)}`;
 
   // Konto
-  register = (email: string, password: string, acceptTerms: boolean, helpLanguage: HelpLanguage = 'sv') =>
+  register = (email: string, password: string, acceptTerms: boolean, ageConfirmed: boolean, helpLanguage: HelpLanguage = 'sv') =>
     this.request<{ token: string; parent: Parent }>('POST', '/api/v1/auth/register', {
-      email, password, accept_terms: acceptTerms, help_language: helpLanguage,
+      email, password, accept_terms: acceptTerms, age_confirmed: ageConfirmed, help_language: helpLanguage,
     });
   login = (email: string, password: string) =>
     this.request<{ token: string; parent: Parent }>('POST', '/api/v1/auth/login', { email, password });
   logout = () => this.request<void>('POST', '/api/v1/auth/logout');
+  providers = () => this.request<AuthProviders>('GET', '/api/v1/auth/providers');
+  /** Adressen som startar inloggning hos Google/Apple (webbläsaren går dit, inget skript från dem laddas). */
+  oauthStartUrl = (provider: OAuthProvider, consent: boolean, helpLanguage: HelpLanguage) =>
+    `${this.base}/api/v1/auth/oauth/${provider}/start?consent=${consent}&lang=${helpLanguage}`;
+  setPin = (pin: string, current?: string) => this.request<Parent>('PUT', '/api/v1/account/pin', { pin, current: current || undefined });
   verifyPassword = (password: string) => this.request<void>('POST', '/api/v1/auth/verify', { password });
   account = () => this.request<Parent>('GET', '/api/v1/account');
   updateAccount = (help_language: HelpLanguage) => this.request<Parent>('PATCH', '/api/v1/account', { help_language });
@@ -180,7 +198,7 @@ export class Api {
 
   // Barn
   children = () => this.request<Child[]>('GET', '/api/v1/children');
-  createChild = (nickname: string, ageBand: AgeBand, avatar: string, guardianConsent: boolean) =>
+  createChild = (nickname: string, ageBand: ProfileBand, avatar: string, guardianConsent: boolean) =>
     this.request<Child>('POST', '/api/v1/children', { nickname, age_band: ageBand, avatar, guardian_consent: guardianConsent });
   deleteChild = (id: string) => this.request<void>('DELETE', `/api/v1/children/${id}`);
   recordEvent = (childId: string, kind: EventKind, itemId: string, localDate: string, score?: number) =>

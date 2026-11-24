@@ -5,7 +5,7 @@ import { Label, ReviewBadge, TopBar } from '../components/common';
 import { FONT_FAMILY } from '../components/TraceCanvas';
 
 export function WordsPage() {
-  const { words, activeChild, play, record, recordings, helpLanguage } = useApp();
+  const { words, activeChild, play, record, recordings, helpLanguage, tr } = useApp();
   const [category, setCategory] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const [missing, setMissing] = useState<string | null>(null);
@@ -28,7 +28,7 @@ export function WordsPage() {
   return (
     <main className="page house">
       <TopBar title={<Label k="words" />} />
-      <div className="chips" role="group" aria-label="Kategorier">
+      <div className="chips" role="group" aria-label={tr("Kategorier", "Categories")}>
         <button className={`chip ${!category ? 'active' : ''}`} onClick={() => setCategory(null)}>✨</button>
         {words.categories.map((c) => (
           <button key={c.id} className={`chip ${category === c.id ? 'active' : ''}`} onClick={() => setCategory(c.id)} title={c.label[helpLanguage]}>
@@ -50,7 +50,7 @@ export function WordsPage() {
                 <ReviewBadge status={w.review} />
               </button>
               {missing === w.id && (
-                <p className="sv notice" dir="auto">Inget ljud ännu – spela in ordet i släktläget 🎙️.</p>
+                <p className="sv notice" dir="auto">{tr("Inget ljud ännu – spela in ordet i släktläget 🎙️.", "No sound yet – record the word in family mode 🎙️.")}</p>
               )}
             </li>
           );

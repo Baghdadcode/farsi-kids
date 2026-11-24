@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../lib/app-context';
 import { toPersianDigits } from '../lib/persian';
+import { HELP_LANGUAGES } from '../lib/language';
+import type { HelpLanguage } from '../lib/api';
 
 /** Persisk text stort, hjälpspråk litet under (för barn som ännu inte läser). */
 export function Label({ k, as: Tag = 'span', className }: { k: string; as?: 'span' | 'h1' | 'h2' | 'div'; className?: string }) {
@@ -34,8 +36,9 @@ export function TopBar({ back = '/', title }: { back?: string | null; title?: Re
 }
 
 export function Stars({ n }: { n: number }) {
+  const { tr } = useApp();
   return (
-    <span className="stars" aria-label={`${n} stjärnor`}>
+    <span className="stars" aria-label={`${n} ${tr("stjärnor", "stars")}`}>
       ⭐ {toPersianDigits(n)}
     </span>
   );
@@ -48,7 +51,23 @@ export function Sv({ children, as: Tag = 'p', className }: { children: ReactNode
 
 /** Visas bara för en förälder som låst upp föräldraläget – barnen ska inte se granskningsstatus. */
 export function ReviewBadge({ status }: { status: string }) {
-  const { parentUnlocked } = useApp();
+  const { parentUnlocked, tr } = useApp();
   if (status === 'ok' || !parentUnlocked) return null;
-  return <span className="review-badge" dir="ltr" title="Persiskt innehåll som väntar på granskning av modersmålstalare">behöver granskning</span>;
+  return <span className="review-badge" dir="ltr" title={tr("Persiskt innehåll som väntar på granskning av modersmålstalare", "Persian content waiting for review by a native speaker")}>{tr("behöver granskning", "needs review")}</span>;
 }
+
+/** Byter appens språk (allt utom persiskan). Sparas på kontot, eller på enheten innan inloggning. */
+export function LanguageSwitch() {
+  const { helpLanguage, setHelpLanguage, tr } = useApp();
+  return (
+    <div className="lang-switch" role="group" aria-label={tr('Språk', 'Language')}>
+      {HELP_LANGUAGES.map((l) => (
+        <button key={l} type="button" lang={l} aria-pressed={helpLanguage === l} className={helpLanguage === l ? 'active' : ''} onClick={() => void setHelpLanguage(l)}>
+          {LANGUAGE_NAMES[l]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const LANGUAGE_NAMES: Record<HelpLanguage, string> = { sv: 'Svenska', en: 'English' };

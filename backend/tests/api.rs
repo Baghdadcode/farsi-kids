@@ -4,15 +4,18 @@
 
 use axum::body::Body;
 use axum::http::{header, Method, Request, StatusCode};
-use farsi_backend::{content::Content, router, AppState};
+use farsi_backend::{content::Content, oauth::OAuthConfig, router, AppState};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use std::path::Path;
-use std::sync::Arc;
 use tower::ServiceExt;
 
 async fn setup() -> Option<(axum::Router, sqlx::PgPool)> {
+    setup_with(OAuthConfig::default()).await
+}
+
+async fn setup_with(oauth: OAuthConfig) -> Option<(axum::Router, sqlx::PgPool)> {
     let url = std::env::var("TEST_DATABASE_URL").or_else(|_| std::env::var("DATABASE_URL"));
     let Ok(url) = url else {
         if std::env::var("REQUIRE_DB_TESTS").as_deref() == Ok("1") {
@@ -24,7 +27,10 @@ async fn setup() -> Option<(axum::Router, sqlx::PgPool)> {
     let pool = PgPoolOptions::new().max_connections(5).connect(&url).await.expect("kan inte ansluta till databasen");
     sqlx::migrate!("./migrations").run(&pool).await.expect("migrering");
     let content = Content::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../content")).unwrap();
-    Some((router(AppState { pool: pool.clone(), content: Arc::new(content) }), pool))
+    let mut state = AppState::new(pool.clone(), content, oauth);
+    // Testerna pratar bara med en låtsasleverantör på 127.0.0.1.
+    state.http = reqwest::Client::builder().no_proxy().build().unwrap();
+    Some((router(state), pool))
 }
 
 async fn call(app: &axum::Router, method: Method, uri: &str, token: Option<&str>, body: Option<Value>) -> (StatusCode, Value) {
@@ -50,7 +56,7 @@ fn unique_email() -> String {
 async fn register(app: &axum::Router) -> (String, String) {
     let email = unique_email();
     let (s, v) = call(app, Method::POST, "/api/v1/auth/register", None,
-        Some(json!({"email": email, "password": "ett-langt-losenord", "accept_terms": true}))).await;
+        Some(json!({"email": email, "password": "ett-langt-losenord", "accept_terms": true, "age_confirmed": true}))).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     (v["token"].as_str().unwrap().to_string(), email)
 }
@@ -63,15 +69,20 @@ fn today() -> String {
 async fn registration_requires_terms_and_valid_input() {
     let Some((app, _)) = setup().await else { return };
     let (s, _) = call(&app, Method::POST, "/api/v1/auth/register", None,
-        Some(json!({"email": unique_email(), "password": "ett-langt-losenord", "accept_terms": false}))).await;
+        Some(json!({"email": unique_email(), "password": "ett-langt-losenord", "accept_terms": false, "age_confirmed": true}))).await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
     let (s, _) = call(&app, Method::POST, "/api/v1/auth/register", None,
-        Some(json!({"email": unique_email(), "password": "kort", "accept_terms": true}))).await;
+        Some(json!({"email": unique_email(), "password": "kort", "accept_terms": true, "age_confirmed": true}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+
+    // Den som skapar ett konto måste vara 13 år eller äldre.
+    let (s, _) = call(&app, Method::POST, "/api/v1/auth/register", None,
+        Some(json!({"email": unique_email(), "password": "ett-langt-losenord", "accept_terms": true, "age_confirmed": false}))).await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
 
     let (_, email) = register(&app).await;
     let (s, _) = call(&app, Method::POST, "/api/v1/auth/register", None,
-        Some(json!({"email": email.to_uppercase(), "password": "ett-langt-losenord", "accept_terms": true}))).await;
+        Some(json!({"email": email.to_uppercase(), "password": "ett-langt-losenord", "accept_terms": true, "age_confirmed": true}))).await;
     assert_eq!(s, StatusCode::CONFLICT);
 
     let (s, _) = call(&app, Method::POST, "/api/v1/auth/login", None, Some(json!({"email": email, "password": "fel-losenord!"}))).await;
@@ -208,7 +219,7 @@ async fn family_recordings_export_and_delete_everything() {
     assert_eq!(export["children"].as_array().unwrap().len(), 1);
     assert_eq!(export["progress_events"].as_array().unwrap().len(), 1);
     assert_eq!(export["recordings"].as_array().unwrap().len(), 1);
-    assert!(export.to_string().find("password").is_none(), "lösenordshash får inte exporteras");
+    assert!(!export.to_string().contains("password_hash") && !export.to_string().contains("$argon2"), "lösenordshash får inte exporteras");
 
     // Fel lösenord raderar inget.
     let (s, _) = call(&app, Method::DELETE, "/api/v1/account", Some(&t), Some(json!({"password": "fel-losenord!"}))).await;
@@ -242,4 +253,235 @@ async fn content_and_openapi_are_public() {
     let (s, v) = call(&app, Method::GET, "/api/openapi.json", None, None).await;
     assert_eq!(s, StatusCode::OK);
     assert!(v["openapi"].as_str().unwrap().starts_with("3."));
+}
+
+#[tokio::test]
+async fn account_holder_can_learn_on_own_profile_without_guardian_consent() {
+    let Some((app, _)) = setup().await else { return };
+    let (t, _) = register(&app).await;
+
+    let (s, me) = call(&app, Method::POST, "/api/v1/children", Some(&t),
+        Some(json!({"nickname": "Bamdad", "age_band": "adult"}))).await;
+    assert_eq!(s, StatusCode::CREATED, "{me}");
+    assert_eq!(me["age_band"], "adult");
+    let id = me["id"].as_str().unwrap().to_string();
+
+    // En egen profil kan inte göras om till en barnprofil (som kräver samtycke), eller tvärtom.
+    let (s, _) = call(&app, Method::PATCH, &format!("/api/v1/children/{id}"), Some(&t), Some(json!({"age_band": "6-9"}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (_, kid) = call(&app, Method::POST, "/api/v1/children", Some(&t),
+        Some(json!({"nickname": "Sara", "age_band": "6-9", "guardian_consent": true}))).await;
+    let kid_id = kid["id"].as_str().unwrap().to_string();
+    let (s, _) = call(&app, Method::PATCH, &format!("/api/v1/children/{kid_id}"), Some(&t), Some(json!({"age_band": "adult"}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, _) = call(&app, Method::PATCH, &format!("/api/v1/children/{kid_id}"), Some(&t), Some(json!({"age_band": "10-15"}))).await;
+    assert_eq!(s, StatusCode::OK);
+
+    let (s, v) = call(&app, Method::POST, &format!("/api/v1/children/{id}/events"), Some(&t),
+        Some(json!({"kind": "letter_traced", "item_id": "letter:alef", "score": 90, "local_date": today()}))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+}
+
+// ---------- Inloggning med Google/Apple mot en låtsasleverantör ----------
+
+mod fake_provider {
+    use axum::routing::{get, post};
+    use axum::{Form, Json, Router};
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use base64::Engine;
+    use jsonwebtoken::{Algorithm, EncodingKey, Header};
+    use serde_json::{json, Value};
+    use sha2::{Digest, Sha256};
+    use std::collections::HashMap;
+
+    pub const ISSUER: &str = "https://issuer.test";
+    pub const CLIENT_ID: &str = "farsi-test-client";
+    const KEY_PEM: &str = include_str!("fixtures/test-only-oidc-key.pem");
+
+    /// Koden som "leverantören" ger tillbaka bär med sig vad ID-tokenen ska innehålla.
+    pub fn code(sub: &str, email: &str, verified: bool, nonce: &str, challenge: &str) -> String {
+        URL_SAFE_NO_PAD.encode(json!({"sub": sub, "email": email, "email_verified": verified, "nonce": nonce, "challenge": challenge}).to_string())
+    }
+
+    fn jwks() -> Value {
+        // Den publika delen av testnyckeln.
+        let n = std::process::Command::new("openssl").args(["rsa", "-noout", "-modulus"]).arg("-in")
+            .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/test-only-oidc-key.pem")).output();
+        let modulus = n.ok().and_then(|o| String::from_utf8(o.stdout).ok()).unwrap_or_default();
+        let hex = modulus.trim().trim_start_matches("Modulus=");
+        let bytes: Vec<u8> = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect();
+        json!({"keys": [{"kty": "RSA", "kid": "test", "alg": "RS256", "use": "sig", "n": URL_SAFE_NO_PAD.encode(bytes), "e": "AQAB"}]})
+    }
+
+    async fn token(Form(form): Form<HashMap<String, String>>) -> Result<Json<Value>, axum::http::StatusCode> {
+        let bad = axum::http::StatusCode::BAD_REQUEST;
+        let claims: Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(form.get("code").ok_or(bad)?).map_err(|_| bad)?).map_err(|_| bad)?;
+        // PKCE: verifieraren måste höra ihop med utmaningen i inloggningsadressen.
+        let verifier = form.get("code_verifier").ok_or(bad)?;
+        if URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes())) != claims["challenge"] || form.get("client_secret").map(String::as_str) != Some("hemlis") {
+            return Err(bad);
+        }
+        let now = chrono::Utc::now().timestamp();
+        let mut header = Header::new(Algorithm::RS256);
+        header.kid = Some("test".into());
+        let id_token = jsonwebtoken::encode(&header,
+            &json!({"iss": ISSUER, "aud": CLIENT_ID, "iat": now, "exp": now + 300, "sub": claims["sub"],
+                    "email": claims["email"], "email_verified": claims["email_verified"], "nonce": claims["nonce"]}),
+            &EncodingKey::from_rsa_pem(KEY_PEM.as_bytes()).unwrap()).unwrap();
+        Ok(Json(json!({"id_token": id_token, "access_token": "x", "token_type": "Bearer"})))
+    }
+
+    /// Startar leverantören och returnerar dess adress.
+    pub async fn start() -> String {
+        let keys = jwks();
+        let app = Router::new().route("/token", post(token)).route("/jwks", get(move || async move { Json(keys) }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{addr}")
+    }
+}
+
+async fn setup_oauth() -> Option<(axum::Router, sqlx::PgPool)> {
+    let base = fake_provider::start().await;
+    let mut google = farsi_backend::oauth::Provider::google(fake_provider::CLIENT_ID.into(), "hemlis".into());
+    google.token_url = format!("{base}/token");
+    google.jwks_url = format!("{base}/jwks");
+    google.issuers = vec![fake_provider::ISSUER.into()];
+    setup_with(OAuthConfig { public_url: "https://app.test".into(), google: Some(google), apple: None }).await
+}
+
+async fn redirect(app: &axum::Router, req: Request<Body>) -> (StatusCode, String) {
+    let res = app.clone().oneshot(req).await.unwrap();
+    let loc = res.headers().get(header::LOCATION).map(|v| v.to_str().unwrap().to_string()).unwrap_or_default();
+    (res.status(), loc)
+}
+
+fn query_param(url: &str, key: &str) -> String {
+    let query = url.split_once('?').map(|(_, q)| q).unwrap_or(url);
+    query.split('&').find_map(|kv| kv.strip_prefix(&format!("{key}="))).unwrap_or_default().to_string()
+}
+
+/// Hela inloggningen: start → (leverantören) → callback. Returnerar fragmentet i adressen tillbaka till appen.
+async fn oauth_sign_in(app: &axum::Router, consent: bool, sub: &str, email: &str, verified: bool) -> String {
+    let (s, to_provider) = redirect(app, Request::get(format!("/api/v1/auth/oauth/google/start?consent={consent}&lang=en")).body(Body::empty()).unwrap()).await;
+    assert_eq!(s, StatusCode::SEE_OTHER);
+    assert!(to_provider.starts_with("https://accounts.google.com/"), "{to_provider}");
+    let code = fake_provider::code(sub, email, verified, &query_param(&to_provider, "nonce"), &query_param(&to_provider, "code_challenge"));
+    let state = query_param(&to_provider, "state");
+    let (s, back) = redirect(app, Request::get(format!("/api/v1/auth/oauth/google/callback?code={code}&state={state}")).body(Body::empty()).unwrap()).await;
+    assert_eq!(s, StatusCode::SEE_OTHER);
+    let fragment = back.strip_prefix("https://app.test/parent#").unwrap_or_else(|| panic!("fel adress: {back}"));
+    fragment.to_string()
+}
+
+fn token_from(fragment: &str) -> String {
+    fragment.strip_prefix("token=").unwrap_or_else(|| panic!("ingen token: {fragment}")).to_string()
+}
+
+#[tokio::test]
+async fn sign_in_with_google_creates_account_only_with_consent() {
+    let Some((app, _)) = setup_oauth().await else { return };
+    let (s, v) = call(&app, Method::GET, "/api/v1/auth/providers", None, None).await;
+    assert_eq!((s, v), (StatusCode::OK, json!({"google": true, "apple": false})));
+    let (s, _) = call(&app, Method::GET, "/api/v1/auth/oauth/apple/start", None, None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "Apple är inte inställt");
+
+    let sub = uuid::Uuid::new_v4().to_string();
+    let email = unique_email();
+    // Utan bekräftad 13+/villkor skapas inget konto.
+    assert_eq!(oauth_sign_in(&app, false, &sub, &email, true).await, "oauth_error=needs_consent");
+
+    let t = token_from(&oauth_sign_in(&app, true, &sub, &email.to_uppercase(), true).await);
+    let (s, me) = call(&app, Method::GET, "/api/v1/account", Some(&t), None).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(me["email"], email.as_str());
+    assert_eq!(me["help_language"], "en");
+    assert_eq!((me["has_password"].clone(), me["has_pin"].clone(), me["providers"].clone()), (json!(false), json!(false), json!(["google"])));
+
+    // Nästa gång räcker det att logga in (samma konto, inget nytt samtycke behövs).
+    let t2 = token_from(&oauth_sign_in(&app, false, &sub, &email, true).await);
+    let (_, me2) = call(&app, Method::GET, "/api/v1/account", Some(&t2), None).await;
+    assert_eq!(me2["id"], me["id"]);
+
+    // Ett konto utan lösenord kan inte logga in med lösenord.
+    let (s, _) = call(&app, Method::POST, "/api/v1/auth/login", None, Some(json!({"email": email, "password": ""}))).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn sign_in_rejects_replayed_state_wrong_nonce_and_cancel() {
+    let Some((app, _)) = setup_oauth().await else { return };
+    let (_, to_provider) = redirect(&app, Request::get("/api/v1/auth/oauth/google/start?consent=true").body(Body::empty()).unwrap()).await;
+    let state = query_param(&to_provider, "state");
+    let challenge = query_param(&to_provider, "code_challenge");
+
+    // Fel nonce (t.ex. en ID-token från en annan inloggning) godkänns inte.
+    let code = fake_provider::code("s1", &unique_email(), true, "annan-nonce", &challenge);
+    let (_, back) = redirect(&app, Request::get(format!("/api/v1/auth/oauth/google/callback?code={code}&state={state}")).body(Body::empty()).unwrap()).await;
+    assert_eq!(back, "https://app.test/parent#oauth_error=failed");
+    // State kan bara användas en gång.
+    let code = fake_provider::code("s1", &unique_email(), true, &query_param(&to_provider, "nonce"), &challenge);
+    let (_, back) = redirect(&app, Request::get(format!("/api/v1/auth/oauth/google/callback?code={code}&state={state}")).body(Body::empty()).unwrap()).await;
+    assert_eq!(back, "https://app.test/parent#oauth_error=expired");
+    // Avbrutet hos leverantören (Apple skickar svaret som formulär).
+    let req = Request::post("/api/v1/auth/oauth/google/callback")
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(Body::from("error=user_cancelled_authorize&state=x")).unwrap();
+    let (s, back) = redirect(&app, req).await;
+    assert_eq!((s, back.as_str()), (StatusCode::SEE_OTHER, "https://app.test/parent#oauth_error=cancelled"));
+}
+
+#[tokio::test]
+async fn google_links_to_existing_account_only_with_verified_email() {
+    let Some((app, _)) = setup_oauth().await else { return };
+    let (t, email) = register(&app).await;
+    assert_eq!(oauth_sign_in(&app, true, &uuid::Uuid::new_v4().to_string(), &email, false).await, "oauth_error=failed");
+    let t2 = token_from(&oauth_sign_in(&app, false, &uuid::Uuid::new_v4().to_string(), &email, true).await);
+    let (_, a) = call(&app, Method::GET, "/api/v1/account", Some(&t), None).await;
+    let (_, b) = call(&app, Method::GET, "/api/v1/account", Some(&t2), None).await;
+    assert_eq!(a["id"], b["id"]);
+    assert_eq!((b["has_password"].clone(), b["providers"].clone()), (json!(true), json!(["google"])));
+}
+
+#[tokio::test]
+async fn grown_up_pin_guards_account_without_password() {
+    let Some((app, _)) = setup_oauth().await else { return };
+    let t = token_from(&oauth_sign_in(&app, true, &uuid::Uuid::new_v4().to_string(), &unique_email(), true).await);
+    let (s, _) = call(&app, Method::POST, "/api/v1/auth/verify", Some(&t), Some(json!({"password": ""}))).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+    let (s, _) = call(&app, Method::PUT, "/api/v1/account/pin", Some(&t), Some(json!({"pin": "12"}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    // Första PIN:en direkt efter inloggning.
+    let (s, me) = call(&app, Method::PUT, "/api/v1/account/pin", Some(&t), Some(json!({"pin": "2468"}))).await;
+    assert_eq!(s, StatusCode::OK, "{me}");
+    assert_eq!(me["has_pin"], true);
+    // Att byta PIN kräver den gamla.
+    let (s, _) = call(&app, Method::PUT, "/api/v1/account/pin", Some(&t), Some(json!({"pin": "1111"}))).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (s, _) = call(&app, Method::PUT, "/api/v1/account/pin", Some(&t), Some(json!({"pin": "1357", "current": "2468"}))).await;
+    assert_eq!(s, StatusCode::OK);
+
+    let (s, _) = call(&app, Method::POST, "/api/v1/auth/verify", Some(&t), Some(json!({"password": "1357"}))).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    // Efter 5 fel låses spärren, även för rätt PIN.
+    for _ in 0..5 {
+        let (s, _) = call(&app, Method::POST, "/api/v1/auth/verify", Some(&t), Some(json!({"password": "0000"}))).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+    }
+    let (s, _) = call(&app, Method::POST, "/api/v1/auth/verify", Some(&t), Some(json!({"password": "1357"}))).await;
+    assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[tokio::test]
+async fn account_without_password_is_deleted_with_pin() {
+    let Some((app, pool)) = setup_oauth().await else { return };
+    let sub = uuid::Uuid::new_v4().to_string();
+    let t = token_from(&oauth_sign_in(&app, true, &sub, &unique_email(), true).await);
+    call(&app, Method::PUT, "/api/v1/account/pin", Some(&t), Some(json!({"pin": "8642"}))).await;
+    let (s, _) = call(&app, Method::DELETE, "/api/v1/account", Some(&t), Some(json!({"password": "8642"}))).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (n,): (i64,) = sqlx::query_as("SELECT count(*) FROM identities WHERE subject = $1").bind(&sub).fetch_one(&pool).await.unwrap();
+    assert_eq!(n, 0, "kopplingen till Google raderas med kontot");
 }

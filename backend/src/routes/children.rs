@@ -11,14 +11,16 @@ use std::collections::BTreeMap;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-pub const AGE_BANDS: [&str; 2] = ["6-9", "10-15"];
+pub const AGE_BANDS: [&str; 3] = ["6-9", "10-15", "adult"];
+/// Kontoinnehavarens egen profil (13 år eller äldre).
+pub const ADULT: &str = "adult";
 pub const EVENT_KINDS: [&str; 5] = ["letter_traced", "word_heard", "word_built", "sentence_built", "story_read"];
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
 pub struct Child {
     pub id: Uuid,
     pub nickname: String,
-    /// `6-9` eller `10-15`.
+    /// `6-9`, `10-15` eller `adult` (kontoinnehavarens egen profil).
     pub age_band: String,
     pub language_code: String,
     pub avatar: String,
@@ -35,8 +37,10 @@ pub struct CreateChildRequest {
     #[serde(default = "default_language")]
     pub language_code: String,
     pub avatar: Option<String>,
-    /// Måste vara `true`: jag är vårdnadshavare och samtycker till behandlingen
-    /// av barnets uppgifter (krävs för barn under 13 år enligt GDPR art. 8).
+    /// Måste vara `true` för en barnprofil: jag är vårdnadshavare och samtycker till
+    /// behandlingen av barnets uppgifter (krävs för barn under 13 år enligt GDPR art. 8).
+    /// Behövs inte för en egen profil (`age_band` = `adult`).
+    #[serde(default)]
     pub guardian_consent: bool,
 }
 
@@ -79,7 +83,7 @@ fn validate_nickname(n: &str) -> ApiResult<String> {
 }
 
 fn validate_age_band(a: &str) -> ApiResult<()> {
-    if AGE_BANDS.contains(&a) { Ok(()) } else { Err(ApiError::bad_request("age_band måste vara 6-9 eller 10-15")) }
+    if AGE_BANDS.contains(&a) { Ok(()) } else { Err(ApiError::bad_request("age_band måste vara 6-9, 10-15 eller adult")) }
 }
 
 fn validate_avatar(a: &str) -> ApiResult<()> {
@@ -101,11 +105,12 @@ pub async fn list(State(state): State<AppState>, auth: AuthParent) -> ApiResult<
 #[utoipa::path(post, path = "/api/v1/children", tag = "children", security(("bearer" = [])), request_body = CreateChildRequest,
     responses((status = 201, body = Child), (status = 400, body = crate::error::ErrorBody)))]
 pub async fn create(State(state): State<AppState>, auth: AuthParent, Json(req): Json<CreateChildRequest>) -> ApiResult<(StatusCode, Json<Child>)> {
-    if !req.guardian_consent {
-        return Err(ApiError::bad_request("Målsmans samtycke krävs"));
-    }
     let nickname = validate_nickname(&req.nickname)?;
     validate_age_band(&req.age_band)?;
+    // En egen profil (vuxen/13+) kräver inget målsmanssamtycke; barnprofiler gör det alltid.
+    if req.age_band != ADULT && !req.guardian_consent {
+        return Err(ApiError::bad_request("Målsmans samtycke krävs"));
+    }
     if !state.content.languages.languages.iter().any(|l| l.code == req.language_code) {
         return Err(ApiError::bad_request("Okänt språk"));
     }
@@ -135,8 +140,12 @@ pub async fn create(State(state): State<AppState>, auth: AuthParent, Json(req): 
 pub async fn update(State(state): State<AppState>, auth: AuthParent, Path(id): Path<Uuid>, Json(req): Json<UpdateChildRequest>) -> ApiResult<Json<Child>> {
     let current = load_owned(&state, auth.parent_id, id).await?;
     let nickname = match &req.nickname { Some(n) => validate_nickname(n)?, None => current.nickname };
-    let age_band = req.age_band.unwrap_or(current.age_band);
+    let age_band = req.age_band.unwrap_or(current.age_band.clone());
     validate_age_band(&age_band)?;
+    // En egen profil kan inte bli en barnprofil (eller tvärtom): barnprofiler kräver samtycke när de skapas.
+    if (age_band == ADULT) != (current.age_band == ADULT) {
+        return Err(ApiError::bad_request("En egen profil kan inte ändras till en barnprofil eller tvärtom"));
+    }
     let avatar = req.avatar.unwrap_or(current.avatar);
     validate_avatar(&avatar)?;
     sqlx::query("UPDATE children SET nickname = $1, age_band = $2, avatar = $3 WHERE id = $4 AND parent_id = $5")
@@ -292,6 +301,7 @@ mod tests {
     fn age_bands() {
         assert!(validate_age_band("6-9").is_ok());
         assert!(validate_age_band("10-15").is_ok());
+        assert!(validate_age_band("adult").is_ok());
         assert!(validate_age_band("16-99").is_err());
     }
 }

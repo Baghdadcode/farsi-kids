@@ -8,14 +8,14 @@ import { FONT_FAMILY } from '../components/TraceCanvas';
 
 /** Lista över sagor och sånger. Innehållet kommer från content/<språk>/stories.json. */
 export function StoriesPage() {
-  const { stories, helpLanguage } = useApp();
+  const { stories, helpLanguage, tr } = useApp();
   if (stories.length === 0) {
     return (
       <main className="page center">
         <TopBar title={<Label k="stories" />} />
         <div className="hero-letter" aria-hidden="true">📖</div>
-        <Sv>Sagor och sånger kommer snart.</Sv>
-        <Sv className="muted">Texterna och inspelningarna måste komma från en modersmålstalare innan de läggs in.</Sv>
+        <Sv>{tr("Sagor och sånger kommer snart.", "Stories and songs are coming soon.")}</Sv>
+        <Sv className="muted">{tr("Texterna och inspelningarna måste komma från en modersmålstalare innan de läggs in.", "The texts and recordings have to come from a native speaker before they are added.")}</Sv>
       </main>
     );
   }
@@ -55,7 +55,7 @@ export function StoryPage() {
 
 /** Läser en saga: texten följer uppläsningen och ett tryck på ett ord spelar just det ordet. */
 export function StoryReader({ story }: { story: Story }) {
-  const { api, play, record, words: wordList, helpLanguage } = useApp();
+  const { api, play, record, words: wordList, helpLanguage, tr } = useApp();
   const words = useMemo(() => flattenWords(story), [story]);
   const timed = hasTimings(story);
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -142,7 +142,7 @@ export function StoryReader({ story }: { story: Story }) {
           {playing ? '⏸' : '▶'} <Label k="listen" />
         </button>
       )}
-      {!timed && <Sv className="muted">Tryck på ett ord för att höra det.</Sv>}
+      {!timed && <Sv className="muted">{tr("Tryck på ett ord för att höra det.", "Tap a word to hear it.")}</Sv>}
       <article className={`story-text ${story.kind}`} style={{ fontFamily: FONT_FAMILY }}>
         {story.lines.map((line, li) => (
           <p key={li} className="story-line">

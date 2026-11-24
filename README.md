@@ -15,7 +15,26 @@ docker compose up --build
 - Dator: <http://localhost:8080>
 - Mobil i samma wifi: `https://<datorns-ip>:8443` (självsignerat certifikat – godkänn varningen). HTTPS krävs för mikrofon (släktläget) och för att installera appen. Spårning och lyssning fungerar även på `http://<datorns-ip>:8080`.
 
-Första gången: **Förälder → Skapa konto → Lägg till barn** (med samtycke) → **Starta barnläge**.
+Första gången: **Logga in eller skapa konto** (13 år eller äldre, med e-post eller Google/Apple) → **Lägg till en profil** (dig själv, eller ett barn med samtycke) → **Börja öva**.
+
+### Logga in med Google eller Apple (valfritt)
+
+Knapparna *Fortsätt med Google/Apple* visas bara när nycklarna är satta. Lägg dem i en `.env`-fil bredvid `docker-compose.yml` (checka aldrig in den) och starta om. Appen laddar inga skript från Google eller Apple: webbläsaren skickas till deras inloggningssida och tillbaka till servern, som kontrollerar svaret (OpenID Connect med PKCE, state och nonce).
+
+```bash
+PUBLIC_URL=https://farsi.example.se   # appens adress; används i adressen tillbaka
+GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=...
+APPLE_CLIENT_ID=se.example.farsi.web   # Services ID
+APPLE_TEAM_ID=ABCDE12345
+APPLE_KEY_ID=XYZ987
+APPLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
+```
+
+- **Google:** [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → *Create credentials* → *OAuth client ID* → *Web application*. Lägg till `PUBLIC_URL/api/v1/auth/oauth/google/callback` under *Authorized redirect URIs* (`http://localhost:8080/...` fungerar för test). Fyll i *OAuth consent screen* (appnamn, integritetspolicy); bara `openid` och `email` efterfrågas.
+- **Apple** (kräver Apple Developer-medlemskap): skapa ett *App ID* med *Sign in with Apple*, sedan ett *Services ID* (= `APPLE_CLIENT_ID`) med domänen och `PUBLIC_URL/api/v1/auth/oauth/apple/callback` som *Return URL*, och en *Key* med *Sign in with Apple* (ger `APPLE_KEY_ID` och en `.p8`-fil = `APPLE_PRIVATE_KEY`). Apple kräver https och en riktig domän, så det går inte att prova på `localhost`.
+
+Ett konto som skapas med Google/Apple har inget lösenord. Kontoinnehavaren väljer i stället en **vuxen-PIN** (4–8 siffror) direkt efter första inloggningen; den låser vuxendelen i barnläget. Loggar man in med Google/Apple med samma bekräftade e-post som ett befintligt konto kopplas de ihop.
 
 ### Ljud
 
@@ -85,4 +104,4 @@ API-specen serveras också på `/api/openapi.json`.
 
 ## Integritet i korthet
 
-Föräldern skapar kontot, barn har bara en profil med smeknamn och åldersgrupp, målsmans samtycke krävs, inga annonser, ingen spårning, inga externa resurser (teckensnittet levereras av appen själv), export och radering av all data. Mer i [docs/PRIVACY.md](docs/PRIVACY.md).
+Den som skapar kontot är 13 år eller äldre (förälder, annan vuxen eller lärare), barn har bara en profil med smeknamn och åldersgrupp, målsmans samtycke krävs, inga annonser, ingen spårning, inga externa resurser (teckensnittet levereras av appen själv), export och radering av all data. Mer i [docs/PRIVACY.md](docs/PRIVACY.md).

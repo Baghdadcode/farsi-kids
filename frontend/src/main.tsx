@@ -4,14 +4,19 @@ import { BrowserRouter } from 'react-router-dom';
 import '@fontsource/vazirmatn/400.css';
 import '@fontsource/vazirmatn/700.css';
 import '@fontsource/vazirmatn/800.css';
+import '@fontsource/baloo-bhaijaan-2/arabic-800.css';
+import '@fontsource/baloo-bhaijaan-2/latin-800.css';
 import './styles.css';
 import { App } from './App';
 import { AppProvider } from './lib/app-context';
+import { takeOAuthReturn } from './lib/oauth-return';
+
+const oauthReturn = takeOAuthReturn();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <AppProvider>
+      <AppProvider oauthReturn={oauthReturn}>
         <App />
       </AppProvider>
     </BrowserRouter>

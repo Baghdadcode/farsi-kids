@@ -5,9 +5,9 @@ import { toPersianDigits } from '../lib/persian';
 import { Label, ReviewBadge, Sv, TopBar } from '../components/common';
 
 function SentencesPendingNote() {
-  const { sentences } = useApp();
+  const { sentences, tr } = useApp();
   if (sentences.length > 0) return null;
-  return <Sv className="muted">Korta meningar läggs till när texterna har granskats av en modersmålstalare.</Sv>;
+  return <Sv className="muted">{tr("Korta meningar läggs till när texterna har granskats av en modersmålstalare.", "Short sentences will be added once a native speaker has reviewed the texts.")}</Sv>;
 }
 import { FONT_FAMILY } from '../components/TraceCanvas';
 
