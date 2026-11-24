@@ -28,6 +28,20 @@ describe('startsidan', () => {
     expect(await screen.findByRole('link', { name: /Logga in eller skapa konto/ })).toHaveAttribute('href', '/parent');
   });
 
+  it('följer enhetens språk, faller tillbaka på engelska och går att byta', async () => {
+    Object.defineProperty(window.navigator, 'languages', { value: ['fa-IR', 'de-DE'], configurable: true });
+    try {
+      fakeBackend({ loggedIn: false });
+      renderApp(<HomePage />, { token: '', childId: null });
+      expect(await screen.findByRole('link', { name: /Sign in or create an account/ })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Svenska' }));
+      expect(await screen.findByRole('link', { name: /Logga in eller skapa konto/ })).toBeInTheDocument();
+      expect(localStorage.getItem('farsi.lang')).toBe('sv');
+    } finally {
+      Object.defineProperty(window.navigator, 'languages', { value: ['sv-SE'], configurable: true });
+    }
+  });
+
   it('låter barnet välja profil utan inloggning', async () => {
     fakeBackend();
     renderApp(<HomePage />, { childId: null });
@@ -58,9 +72,11 @@ describe('startsidan', () => {
   });
 
   it('Pishi är kattunge utan serie och fullvuxen efter en vecka', async () => {
-    fakeBackend();
+    // Ingen serie alls (standardsvaret har en serie, och då berodde testet på om svaret hann komma).
+    fakeBackend({ summary: summary({ streak: { current: 0, longest: 0, active_today: false } }) });
     const { unmount } = renderApp(<HomePage />);
-    expect(await screen.findByTestId('pishi-growth')).toHaveAttribute('data-stage', '0');
+    await screen.findByRole('link', { name: /حروف الفبا/ });
+    await waitFor(() => expect(screen.getByTestId('pishi-growth')).toHaveAttribute('data-stage', '0'));
     unmount();
     fakeBackend({ summary: summary({ streak: { current: 7, longest: 9, active_today: true } }) });
     renderApp(<HomePage />);

@@ -54,7 +54,7 @@ export function LettersPage() {
 export function LetterPage({ evaluate }: { evaluate?: Evaluator }) {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { alphabet, activeChild, record, play, t } = useApp();
+  const { alphabet, activeChild, record, play, t, tr, helpLanguage } = useApp();
   const [, markDone, stage, stars] = useTracedLetters();
   const [outfit] = useOutfit(activeChild?.id, stars);
   const [form, setForm] = useState<FormName>('isolated');
@@ -107,7 +107,7 @@ export function LetterPage({ evaluate }: { evaluate?: Evaluator }) {
     <main className="page house">
       <TopBar back="/letters" title={<span className="letter-title">{toPersianDigits(letter.order)} · <span dir="ltr">{letter.name_translit}</span></span>} />
 
-      <div className="form-tabs" role="tablist" aria-label="Bokstavens former">
+      <div className="form-tabs" role="tablist" aria-label={tr("Bokstavens former", "Letter forms")}>
         {forms.map((f) => (
           <button key={f} role="tab" aria-selected={form === f} className={`form-tab ${form === f ? 'active' : ''}`} onClick={() => changeForm(f)}>
             <span className="form-glyph" style={{ fontFamily: FONT_FAMILY }}>{letterForm(letter.char, letter.joining, f)}</span>
@@ -156,15 +156,15 @@ export function LetterPage({ evaluate }: { evaluate?: Evaluator }) {
         <div>
           <div className="example-word" style={{ fontFamily: FONT_FAMILY }}>{letter.example.word}</div>
           {showTranslit ? (
-            <div className="translit" dir="ltr">{letter.example.translit} · {letter.example.meaning.sv}</div>
+            <div className="translit" dir="ltr">{letter.example.translit} · {letter.example.meaning[helpLanguage]}</div>
           ) : (
-            <button className="link" onClick={(e) => { e.stopPropagation(); setShowTranslit(true); }} dir="ltr">Visa uttal</button>
+            <button className="link" onClick={(e) => { e.stopPropagation(); setShowTranslit(true); }} dir="ltr">{tr("Visa uttal", "Show pronunciation")}</button>
           )}
           <ReviewBadge status={letter.review} />
         </div>
       </section>
       {audioMissing && (
-        <p className="sv notice" dir="auto">Inget ljud ännu. Be en vuxen eller släkting spela in ordet i släktläget 🎙️.</p>
+        <p className="sv notice" dir="auto">{tr("Inget ljud ännu. Be en vuxen eller släkting spela in ordet i släktläget 🎙️.", "No sound yet. Ask a grown-up or relative to record the word in family mode 🎙️.")}</p>
       )}
 
       <nav className="row between">

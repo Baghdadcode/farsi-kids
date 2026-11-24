@@ -3,18 +3,18 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../lib/app-context';
 import type { ChildSummary } from '../lib/api';
 import { localDate, toPersianDigits } from '../lib/persian';
-import { Label, Stars, Sv } from '../components/common';
+import { LanguageSwitch, Label, Stars, Sv } from '../components/common';
 import { Pishi } from '../components/Pishi';
 import { daysToNextStage, pishiJoy, pishiStage, STAGE_DAYS } from '../lib/pishi';
 import { useOutfit } from '../lib/wardrobe';
 
 export function HomePage() {
-  const { token, activeChild, children, selectChild, contentError } = useApp();
+  const { token, activeChild, children, selectChild, contentError, tr } = useApp();
 
   if (contentError) {
     return (
       <main className="page center">
-        <Sv>Kunde inte ladda innehållet. Är servern igång?</Sv>
+        <Sv>{tr("Kunde inte ladda innehållet. Är servern igång?", "Could not load the content. Is the server running?")}</Sv>
         <Sv className="muted">{contentError}</Sv>
       </main>
     );
@@ -25,11 +25,12 @@ export function HomePage() {
       <main className="page center welcome sticker-page">
         <WelcomeStickers />
         <WelcomeTitle />
-        <Sv>Lär dig läsa och skriva persiska – spåra bokstäver, lyssna på ord från hemmet och samla klistermärken. För barn, och för alla vuxna som vill lära sig.</Sv>
-        <Sv className="muted">Den som skapar kontot ska vara 13 år eller äldre. Barn får en egen profil i kontot, utan inloggning.</Sv>
+        <Sv>{tr("Lär dig läsa och skriva persiska – spåra bokstäver, lyssna på ord från hemmet och samla klistermärken. För barn, och för alla vuxna som vill lära sig.", "Learn to read and write Persian – trace letters, listen to words from home and collect stickers. For children, and for every grown-up who wants to learn.")}</Sv>
+        <Sv className="muted">{tr("Den som skapar kontot ska vara 13 år eller äldre. Barn får en egen profil i kontot, utan inloggning.", "The person who creates the account must be 13 or older. Children get their own profile in the account, without a login.")}</Sv>
         <Link className="btn primary big" to="/parent">
-          <Sv as="span">Logga in eller skapa konto</Sv>
+          <Sv as="span">{tr("Logga in eller skapa konto", "Sign in or create an account")}</Sv>
         </Link>
+        <LanguageSwitch />
       </main>
     );
   }
@@ -40,12 +41,12 @@ export function HomePage() {
         <WelcomeTitle />
         {children.length === 0 ? (
           <>
-            <Sv>Lägg till en profil för dig själv eller ett barn för att börja.</Sv>
-            <Link className="btn primary" to="/parent"><Sv as="span">Till mitt konto</Sv></Link>
+            <Sv>{tr("Lägg till en profil för dig själv eller ett barn för att börja.", "Add a profile for yourself or a child to get started.")}</Sv>
+            <Link className="btn primary" to="/parent"><Sv as="span">{tr("Till mitt konto", "Go to my account")}</Sv></Link>
           </>
         ) : (
           <>
-            <Sv>Vem ska öva?</Sv>
+            <Sv>{tr("Vem ska öva?", "Who will practise?")}</Sv>
             <div className="child-picker">
               {children.map((c) => (
                 <button key={c.id} className="child-card" onClick={() => selectChild(c.id)}>
@@ -98,7 +99,7 @@ function WelcomeStickers() {
 const BOOK_SLOTS = 7;
 
 function ChildHome() {
-  const { api, activeChild, selectChild, alphabet, t } = useApp();
+  const { api, activeChild, selectChild, alphabet, t, tr } = useApp();
   const [summary, setSummary] = useState<ChildSummary | null>(null);
   useEffect(() => {
     if (activeChild) api.summary(activeChild.id, localDate()).then(setSummary).catch(() => setSummary(null));
@@ -121,13 +122,13 @@ function ChildHome() {
   return (
     <main className="page house sticker-page">
       <header className="child-header">
-        <button className="child-switch" onClick={() => selectChild(null)} aria-label="Byt profil">
+        <button className="child-switch" onClick={() => selectChild(null)} aria-label={tr("Byt profil", "Switch profile")}>
           <span className="child-avatar small" aria-hidden="true">{activeChild.avatar}</span>
           <span dir="auto">{activeChild.nickname}</span>
         </button>
         <div className="badges">
           <span className="pill"><Stars n={summary?.stars ?? 0} /></span>
-          <span className="pill streak" aria-label={`${summary?.streak.current ?? 0} dagar i rad`}>🔥 {toPersianDigits(summary?.streak.current ?? 0)}</span>
+          <span className="pill streak" aria-label={`${summary?.streak.current ?? 0} ${tr("dagar i rad", "days in a row")}`}>🔥 {toPersianDigits(summary?.streak.current ?? 0)}</span>
         </div>
       </header>
 
@@ -141,7 +142,7 @@ function ChildHome() {
         </div>
       </div>
 
-      <section className="pishi-growth" aria-label="Pishi växer" data-testid="pishi-growth" data-stage={stage}>
+      <section className="pishi-growth" aria-label={tr("Pishi växer", "Pishi is growing")} data-testid="pishi-growth" data-stage={stage}>
         <div className="growth-steps" aria-hidden="true">
           {STAGE_DAYS.map((_, i) => <span key={i} className={i <= stage ? 'on' : ''} />)}
         </div>
@@ -153,7 +154,7 @@ function ChildHome() {
         )}
       </section>
 
-      <section className="sticker-book" aria-label="Klistermärkesboken">
+      <section className="sticker-book" aria-label={tr("Klistermärkesboken", "Sticker book")}>
         <div className="sticker-book-head">
           <Label k="sticker_book" />
           <span className="sticker-count">{toPersianDigits(traced.size)} / {toPersianDigits(letters.length || 32)}</span>
@@ -166,7 +167,7 @@ function ChildHome() {
         </div>
       </section>
 
-      <nav className="sticker-grid" aria-label="Övningar">
+      <nav className="sticker-grid" aria-label={tr("Övningar", "Activities")}>
         <Link to="/letters" className="sticker-card c-teal">
           <span className="tape" aria-hidden="true" />
           <span className="sticker-glyph" aria-hidden="true">ت</span>
@@ -197,9 +198,9 @@ function ChildHome() {
       </nav>
 
       {summary && summary.rewards.some((r) => r.earned) && (
-        <section className="reward-strip" aria-label="Belöningar">
+        <section className="reward-strip" aria-label={tr("Belöningar", "Rewards")}>
           {summary.rewards.filter((r) => r.earned).map((r) => (
-            <span key={r.id} className="reward" title={r.label_sv}>{r.emoji}</span>
+            <span key={r.id} className="reward" title={tr(r.label_sv, r.label_en)}>{r.emoji}</span>
           ))}
         </section>
       )}

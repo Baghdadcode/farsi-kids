@@ -433,3 +433,8 @@ h1.label .fa { font-size: 2.2rem; }
 .growth-steps span.on { background: var(--coral); }
 .pishi-says .bubble { border: 3px solid var(--outline); box-shadow: none; }
 .card { border: 3px solid var(--outline); box-shadow: 0 4px 0 var(--outline); }
+
+/* Språkval */
+.lang-switch { display: inline-flex; align-self: center; gap: 4px; padding: 4px; border-radius: 14px; border: 2px solid var(--outline); background: var(--surface); }
+.lang-switch button { min-height: 40px; padding: 4px 14px; border: 0; border-radius: 10px; background: transparent; font-weight: 700; font-family: system-ui, sans-serif; }
+.lang-switch button.active { background: var(--yellow); color: #26211c; }

@@ -2,9 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { Api, type Alphabet, type Child, type EventKind, type HelpLanguage, type Parent, type Recording, type Sentence, type Story, type UiStrings, type WordList } from './api';
 import { availableVoices, chooseSource, playUrl, speak, type AudioSource } from './audio';
 import { localDate } from './persian';
+import { deviceLanguage, isHelpLanguage } from './language';
 
 const TOKEN_KEY = 'farsi.token';
 const CHILD_KEY = 'farsi.child';
+/** Språkval innan någon loggat in (annars sparas det på kontot). */
+const LANG_KEY = 'farsi.lang';
 
 function load(key: string): string | null {
   try {
@@ -38,6 +41,8 @@ export interface AppContextValue {
   parentUnlocked: boolean;
   recordings: Recording[];
   t: (key: string) => { fa: string; help: string };
+  /** Väljer texten på gränssnittsspråket: `tr('Hej', 'Hi')`. */
+  tr: (sv: string, en: string) => string;
   signIn: (token: string, parent: Parent) => Promise<void>;
   signOut: () => Promise<void>;
   forgetAccount: () => void;
@@ -118,7 +123,16 @@ export function AppProvider({ children: kids, api: baseApi = DEFAULT_API }: { ch
   }, [token, api, reloadChildren, reloadRecordings]);
 
   const activeChild = childList.find((c) => c.id === activeChildId) ?? null;
-  const helpLanguage: HelpLanguage = parent?.help_language ?? 'sv';
+  const [localLanguage, setLocalLanguage] = useState<HelpLanguage>(() => {
+    const saved = load(LANG_KEY);
+    return isHelpLanguage(saved) ? saved : deviceLanguage();
+  });
+  const helpLanguage: HelpLanguage = parent?.help_language ?? localLanguage;
+  const tr = useCallback((sv: string, en: string) => (helpLanguage === 'sv' ? sv : en), [helpLanguage]);
+
+  useEffect(() => {
+    document.documentElement.dataset.helpLanguage = helpLanguage;
+  }, [helpLanguage]);
 
   const t = useCallback(
     (key: string) => {
@@ -167,8 +181,10 @@ export function AppProvider({ children: kids, api: baseApi = DEFAULT_API }: { ch
   }, []);
 
   const setHelpLanguage = useCallback(async (l: HelpLanguage) => {
-    setParent(await api.updateAccount(l));
-  }, [api]);
+    store(LANG_KEY, l);
+    setLocalLanguage(l);
+    if (token) setParent(await api.updateAccount(l));
+  }, [api, token]);
 
   const record = useCallback(
     async (kind: EventKind, itemId: string, score?: number) => {
@@ -210,7 +226,7 @@ export function AppProvider({ children: kids, api: baseApi = DEFAULT_API }: { ch
 
   const value: AppContextValue = {
     api, token, parent, children: childList, activeChild, alphabet, words, ui, sentences, stories, helpLanguage, contentError,
-    parentUnlocked, recordings, t, signIn, signOut, forgetAccount, unlockParent,
+    parentUnlocked, recordings, t, tr, signIn, signOut, forgetAccount, unlockParent,
     lockParent: () => setParentUnlocked(false), selectChild, reloadChildren, reloadRecordings, setHelpLanguage, record, play,
   };
   return <Ctx.Provider value={value}>{kids}</Ctx.Provider>;
