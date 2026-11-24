@@ -28,6 +28,14 @@ services:
     environment:
       DATABASE_URL: postgres://farsi:${POSTGRES_PASSWORD:-farsi-local-dev}@db:5432/farsi
       CONTENT_DIR: /app/content
+      # Inloggning med Google/Apple (valfritt, se README). Tomma värden = avstängt.
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      APPLE_KEY_ID: ${APPLE_KEY_ID:-}
+      APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY:-}
     volumes:
       # Innehållet kan redigeras utan ombygge (starta om backend).
       - ./content:/app/content:ro

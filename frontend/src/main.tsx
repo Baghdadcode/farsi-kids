@@ -9,11 +9,14 @@ import '@fontsource/baloo-bhaijaan-2/latin-800.css';
 import './styles.css';
 import { App } from './App';
 import { AppProvider } from './lib/app-context';
+import { takeOAuthReturn } from './lib/oauth-return';
+
+const oauthReturn = takeOAuthReturn();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <AppProvider>
+      <AppProvider oauthReturn={oauthReturn}>
         <App />
       </AppProvider>
     </BrowserRouter>

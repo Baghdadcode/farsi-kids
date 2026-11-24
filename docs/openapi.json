@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Farsi för barn – API",
-    "description": "REST/JSON-API för en app som lär barn (6–15 år) att läsa och skriva persiska. Endast föräldrar har konton; barn har profiler utan inloggning.",
+    "description": "REST/JSON-API för en app som lär barn (6–15 år) att läsa och skriva persiska. Vuxna (13+) har konton, med lösenord eller Google/Apple; barn har profiler utan inloggning.",
     "license": {
       "name": ""
     },
@@ -59,7 +59,7 @@
         "tags": [
           "account"
         ],
-        "summary": "Radera kontot och ALL data (barnprofiler, framsteg, inspelningar, sessioner). Kan inte ångras.",
+        "summary": "Radera kontot och ALL data (barnprofiler, framsteg, inspelningar, sessioner). Kan inte ångras.\nKräver lösenordet eller PIN:en.",
         "operationId": "delete_account",
         "requestBody": {
           "content": {
@@ -153,6 +153,62 @@
         ]
       }
     },
+    "/api/v1/account/pin": {
+      "put": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Välj eller byt vuxen-PIN (4–8 siffror). Den första PIN:en kan väljas utan att ange\nnågot annat direkt efter inloggning; annars krävs nuvarande lösenord eller PIN.",
+        "operationId": "set_pin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Parent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -213,6 +269,175 @@
         ]
       }
     },
+    "/api/v1/auth/oauth/{provider}/callback": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Tillbaka från Google (GET). Skickar vidare till appen med `#token=…` eller `#oauth_error=…`.",
+        "operationId": "callback_get",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "description": "`google` eller `apple`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "description": "Sätts av leverantören om användaren avbröt.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Vidare till appen"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Tillbaka från Apple (formulär med POST).",
+        "operationId": "callback_post",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "description": "`google` eller `apple`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CallbackParams"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "303": {
+            "description": "Vidare till appen"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/oauth/{provider}/start": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Börja logga in med Google eller Apple: skickar webbläsaren vidare (303) till leverantören.",
+        "operationId": "start",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "description": "`google` eller `apple`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "consent",
+            "in": "query",
+            "description": "`true` när användaren har bekräftat 13+ och godkänt villkoren (krävs för att skapa ett nytt konto).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "Hjälpspråk för ett nytt konto: `sv` eller `en`.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Vidare till leverantörens inloggning"
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/providers": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Vilka inloggningssätt som är påslagna på den här servern.",
+        "operationId": "providers",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthProviders"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
         "tags": [
@@ -269,7 +494,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "Föräldraspärr: bekräfta lösenordet innan förälderns vy öppnas från barnläget.",
+        "summary": "Vuxenspärr: bekräfta lösenordet eller PIN:en innan vuxenvyn öppnas från barnläget.\nEfter 5 fel i rad låses spärren i 5 minuter (svar 429).",
         "operationId": "verify",
         "requestBody": {
           "content": {
@@ -286,6 +511,16 @@
             "description": ""
           },
           "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
             "description": "",
             "content": {
               "application/json": {
@@ -1084,6 +1319,45 @@
           }
         }
       },
+      "AuthProviders": {
+        "type": "object",
+        "required": [
+          "google",
+          "apple"
+        ],
+        "properties": {
+          "apple": {
+            "type": "boolean"
+          },
+          "google": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CallbackParams": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sätts av leverantören om användaren avbröt."
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "Category": {
         "type": "object",
         "required": [
@@ -1539,7 +1813,10 @@
           "help_language",
           "terms_version",
           "terms_accepted_at",
-          "created_at"
+          "created_at",
+          "has_password",
+          "has_pin",
+          "providers"
         ],
         "properties": {
           "created_at": {
@@ -1549,12 +1826,27 @@
           "email": {
             "type": "string"
           },
+          "has_password": {
+            "type": "boolean",
+            "description": "Kontot har ett lösenord (annars loggar man in med Google/Apple)."
+          },
+          "has_pin": {
+            "type": "boolean",
+            "description": "Kontot har en vuxen-PIN."
+          },
           "help_language": {
             "type": "string"
           },
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Kopplade inloggningar: `google`, `apple`."
           },
           "terms_accepted_at": {
             "type": "string",
@@ -1572,7 +1864,27 @@
         ],
         "properties": {
           "password": {
-            "type": "string"
+            "type": "string",
+            "description": "Lösenordet eller vuxen-PIN:en."
+          }
+        }
+      },
+      "PinRequest": {
+        "type": "object",
+        "required": [
+          "pin"
+        ],
+        "properties": {
+          "current": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nuvarande lösenord eller PIN. Behövs inte för första PIN:en direkt efter inloggning."
+          },
+          "pin": {
+            "type": "string",
+            "description": "Ny PIN: 4–8 siffror."
           }
         }
       },
@@ -2131,7 +2443,7 @@
   "tags": [
     {
       "name": "auth",
-      "description": "Föräldrainloggning"
+      "description": "Inloggning (lösenord, Google, Apple)"
     },
     {
       "name": "account",

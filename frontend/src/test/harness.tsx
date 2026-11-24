@@ -6,11 +6,13 @@ import alphabet from '../../../content/fa-IR/alphabet.json';
 import words from '../../../content/fa-IR/words.json';
 import ui from '../../../content/ui.json';
 import { AppProvider } from '../lib/app-context';
+import type { OAuthReturn } from '../lib/oauth-return';
 import type { Child, ChildSummary, Parent, Recording, Sentence, Story } from '../lib/api';
 
 export const parent: Parent = {
   id: 'p1', email: 'f@exempel.se', help_language: 'sv', terms_version: 'v1',
   terms_accepted_at: '2026-11-19T00:00:00Z', created_at: '2026-11-19T00:00:00Z',
+  has_password: true, has_pin: false, providers: [],
 };
 
 export const child = (age_band: '6-9' | '10-15' = '6-9'): Child => ({
@@ -48,6 +50,8 @@ type Handler = (call: Call) => unknown;
 /** Fejkad backend: innehåll från /content, användardata från `overrides`. */
 export function fakeBackend(opts: {
   loggedIn?: boolean;
+  parent?: Partial<Parent>;
+  providers?: { google: boolean; apple: boolean };
   children?: Child[];
   summary?: ChildSummary;
   recordings?: Recording[];
@@ -62,7 +66,8 @@ export function fakeBackend(opts: {
     'GET /api/v1/content/ui': () => ui,
     'GET /api/v1/content/fa-IR/sentences': () => ({ language: 'fa-IR', sentences: opts.sentences ?? [] }),
     'GET /api/v1/content/fa-IR/stories': () => ({ language: 'fa-IR', stories: opts.stories ?? [] }),
-    'GET /api/v1/account': () => (opts.loggedIn === false ? { status: 401 } : parent),
+    'GET /api/v1/account': () => (opts.loggedIn === false ? { status: 401 } : { ...parent, ...opts.parent }),
+    'GET /api/v1/auth/providers': () => opts.providers ?? { google: false, apple: false },
     'GET /api/v1/children': () => opts.children ?? [child()],
     'GET /api/v1/recordings': () => opts.recordings ?? [],
     'GET /api/v1/children/c1/summary': () => opts.summary ?? summary({ letters_traced: [], words_heard: [], stars: 0 }),
@@ -92,12 +97,12 @@ export function fakeBackend(opts: {
   return { calls, fetch };
 }
 
-export function renderApp(ui: ReactNode, { route = '/', path = '/', token = 'tok', childId = 'c1' as string | null } = {}) {
+export function renderApp(ui: ReactNode, { route = '/', path = '/', token = 'tok', childId = 'c1' as string | null, oauthReturn = undefined as OAuthReturn | undefined } = {}) {
   if (token) localStorage.setItem('farsi.token', token);
   if (childId) localStorage.setItem('farsi.child', childId);
   return render(
     <MemoryRouter initialEntries={[route]}>
-      <AppProvider>
+      <AppProvider oauthReturn={oauthReturn}>
         <Routes>
           <Route path={path} element={ui} />
           <Route path="*" element={<div>annan sida</div>} />

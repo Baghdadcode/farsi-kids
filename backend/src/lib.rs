@@ -2,10 +2,11 @@ pub mod auth;
 pub mod content;
 pub mod domain;
 pub mod error;
+pub mod oauth;
 pub mod routes;
 
 use axum::extract::DefaultBodyLimit;
-use axum::routing::{delete, get, patch, post};
+use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -19,6 +20,20 @@ pub const CONSENT_VERSION: &str = "2026-11-v1";
 pub struct AppState {
     pub pool: PgPool,
     pub content: Arc<content::Content>,
+    /// Inloggning med Google/Apple (avstängd om inget är inställt).
+    pub oauth: Arc<oauth::OAuthConfig>,
+    /// HTTP-klient för anrop till Google/Apple.
+    pub http: reqwest::Client,
+}
+
+impl AppState {
+    pub fn new(pool: PgPool, content: content::Content, oauth: oauth::OAuthConfig) -> Self {
+        let http = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(10))
+            .build()
+            .expect("HTTP-klient");
+        AppState { pool, content: Arc::new(content), oauth: Arc::new(oauth), http }
+    }
 }
 
 struct BearerAuth;
@@ -32,11 +47,12 @@ impl Modify for BearerAuth {
 #[derive(OpenApi)]
 #[openapi(
     info(title = "Farsi för barn – API", version = "0.1.0",
-        description = "REST/JSON-API för en app som lär barn (6–15 år) att läsa och skriva persiska. Endast föräldrar har konton; barn har profiler utan inloggning."),
+        description = "REST/JSON-API för en app som lär barn (6–15 år) att läsa och skriva persiska. Vuxna (13+) har konton, med lösenord eller Google/Apple; barn har profiler utan inloggning."),
     paths(
         health,
         routes::account::register, routes::account::login, routes::account::logout, routes::account::verify,
-        routes::account::get_account, routes::account::update_account, routes::account::delete_account, routes::account::export_account,
+        routes::oauth::providers, routes::oauth::start, routes::oauth::callback_get, routes::oauth::callback_post,
+        routes::account::get_account, routes::account::update_account, routes::account::delete_account, routes::account::export_account, routes::account::set_pin,
         routes::children::list, routes::children::create, routes::children::update, routes::children::delete,
         routes::children::record_event, routes::children::summary,
         routes::recordings::list, routes::recordings::upload, routes::recordings::audio, routes::recordings::delete,
@@ -44,7 +60,7 @@ impl Modify for BearerAuth {
     ),
     modifiers(&BearerAuth),
     tags(
-        (name = "auth", description = "Föräldrainloggning"),
+        (name = "auth", description = "Inloggning (lösenord, Google, Apple)"),
         (name = "account", description = "Konto, export och radering (GDPR)"),
         (name = "children", description = "Barnprofiler"),
         (name = "progress", description = "Framsteg, serier och belöningar"),
@@ -67,12 +83,16 @@ pub async fn health(axum::extract::State(state): axum::extract::State<AppState>)
 }
 
 pub fn router(state: AppState) -> Router {
-    use routes::{account, children, content, recordings};
+    use routes::{account, children, content, oauth, recordings};
     let api = Router::new()
         .route("/auth/register", post(account::register))
         .route("/auth/login", post(account::login))
         .route("/auth/logout", post(account::logout))
         .route("/auth/verify", post(account::verify))
+        .route("/auth/providers", get(oauth::providers))
+        .route("/auth/oauth/{provider}/start", get(oauth::start))
+        .route("/auth/oauth/{provider}/callback", get(oauth::callback_get).post(oauth::callback_post))
+        .route("/account/pin", put(account::set_pin))
         .route("/account", get(account::get_account).patch(account::update_account).delete(account::delete_account))
         .route("/account/export", get(account::export_account))
         .route("/children", get(children::list).post(children::create))

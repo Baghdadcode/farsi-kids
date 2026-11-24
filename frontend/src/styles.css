@@ -438,3 +438,12 @@ h1.label .fa { font-size: 2.2rem; }
 .lang-switch { display: inline-flex; align-self: center; gap: 4px; padding: 4px; border-radius: 14px; border: 2px solid var(--outline); background: var(--surface); }
 .lang-switch button { min-height: 40px; padding: 4px 14px; border: 0; border-radius: 10px; background: transparent; font-weight: 700; font-family: system-ui, sans-serif; }
 .lang-switch button.active { background: var(--yellow); color: #26211c; }
+
+/* Inloggning med Apple/Google: egna knappar enligt deras riktlinjer (svart Apple, vit Google). */
+.provider-buttons { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 4px; }
+.btn.provider { gap: 10px; text-decoration: none; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 600; direction: ltr; }
+.btn.provider.apple { background: #000; color: #fff; border-color: #000; }
+.btn.provider.google { background: #fff; color: #1f1f1f; border-color: #747775; }
+.or-divider { display: flex; align-items: center; gap: 10px; color: var(--muted, #6b6259); font-size: 0.9rem; margin-top: 6px; }
+.or-divider::before, .or-divider::after { content: ""; flex: 1; border-top: 2px dashed var(--outline); opacity: 0.35; }
+.ok { color: var(--teal); font-weight: 700; }
