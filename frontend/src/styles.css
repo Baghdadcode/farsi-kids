@@ -312,7 +312,10 @@ body:has(main.house) { background: repeating-linear-gradient(90deg, var(--wall-a
 .blocks span:nth-child(3) { background: #3fa57c; }
 
 .rug { position: absolute; right: 6%; bottom: 4%; width: 56%; height: 9%; border-radius: 50%; background: #7a4fa3; box-shadow: inset 0 0 0 1.7cqw #9a72c4; }
-.room-pishi { position: absolute; right: 13%; bottom: 7%; width: 43%; pointer-events: none; animation: breathe 3.2s ease-in-out infinite; transform-origin: bottom center; }
+.room-pishi { position: absolute; right: 12%; bottom: 5%; width: 46%; display: block; animation: breathe 3.2s ease-in-out infinite; transform-origin: bottom center; transition: width 0.6s ease; }
+.room-pishi.stage-0 { width: 34%; right: 17%; }
+.room-pishi.stage-1 { width: 38%; right: 15%; }
+.room-pishi.stage-2 { width: 42%; right: 14%; }
 @keyframes breathe { 50% { transform: scaleY(1.025); } }
 
 .grownups { align-self: center; text-align: center; }
@@ -346,3 +349,35 @@ body:has(main.house) { background: repeating-linear-gradient(90deg, var(--wall-a
 .house .example-card, .house .word-card, .house .story-card, .house .build-tile, .house .chip { border-bottom-width: 5px; }
 .house .word-card.playing { border-color: var(--accent); }
 .house .story-text { box-shadow: var(--shadow); }
+
+/* Pishi växer med dagsserien */
+.pishi-growth { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; padding: 8px 14px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); max-width: 440px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+.growth-steps { display: flex; gap: 5px; }
+.growth-steps span { width: 14px; height: 14px; border-radius: 50%; background: var(--line); }
+.growth-steps span.on { background: #d33a3a; }
+.growth-steps span:nth-child(1) { width: 10px; height: 10px; align-self: center; }
+.growth-steps span:nth-child(2) { width: 12px; height: 12px; align-self: center; }
+.growth-steps span:nth-child(4) { width: 16px; height: 16px; }
+.growth-name { flex-direction: row; gap: 6px; align-items: baseline; }
+.growth-name .fa { font-weight: 700; }
+.growth-next { display: inline-flex; align-items: baseline; gap: 4px; color: var(--muted); font-size: 0.9rem; }
+.growth-next .label { flex-direction: row; gap: 4px; align-items: baseline; }
+
+/* Pishis garderob */
+.room-pishi svg { display: block; width: 100%; height: auto; }
+.wardrobe-btn { align-self: center; }
+.wardrobe-stage { display: flex; justify-content: center; padding: 12px 0 0; border-radius: 28px; background: repeating-linear-gradient(90deg, var(--wall-a) 0 22px, var(--wall-b) 22px 44px); box-shadow: 0 0 0 3px var(--line); overflow: hidden; }
+.wardrobe-pishi { width: min(220px, 56vw); height: auto; }
+.wardrobe-status { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+.wardrobe-next { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; color: var(--muted); }
+.wardrobe-next .label { flex-direction: row; gap: 4px; align-items: baseline; }
+.wardrobe-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.wardrobe-item { position: relative; width: 100%; min-height: 128px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 6px; border-radius: 20px; border: 3px solid var(--line); border-bottom-width: 6px; background: var(--surface); color: var(--ink); }
+.wardrobe-item.worn { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, var(--surface)); }
+.wardrobe-item.locked { opacity: 1; }
+.wardrobe-item.locked .wardrobe-icon { filter: grayscale(1); opacity: 0.4; }
+.wardrobe-item:disabled { cursor: default; }
+.wardrobe-icon svg { width: 52px; height: 52px; display: block; }
+.wardrobe-item .label .fa { font-size: 0.95rem; }
+.wardrobe-lock { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); font-size: 0.85rem; font-weight: 700; }
+@media (min-width: 600px) { .wardrobe-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
