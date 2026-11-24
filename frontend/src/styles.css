@@ -374,7 +374,7 @@ h1.label .fa { font-size: 2.2rem; }
 
 /* Pishi växer med dagsserien */
 .pishi-growth { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; padding: 8px 14px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); max-width: 440px; width: 100%; margin: 0 auto; box-sizing: border-box; }
-.growth-name { flex: 1; min-width: 0; flex-direction: column; gap: 2px; align-items: flex-start; }
+.growth-name { min-width: 0; flex-direction: column; gap: 2px; align-items: center; }
 .pishi-growth .growth-name .fa { font-size: 1.15rem; line-height: 1.4; }
 .growth-name .fa { font-weight: 700; }
 
@@ -420,9 +420,7 @@ h1.label .fa { font-size: 2.2rem; }
 .house .story-text { border: 3px solid var(--outline); box-shadow: 0 4px 0 var(--outline); }
 .wardrobe-item.worn { border-color: var(--outline); background: var(--yellow); color: #26211c; }
 .pishi-growth { border: 3px solid var(--outline); box-shadow: none; }
-.pishi-growth { flex-wrap: nowrap; justify-content: flex-start; }
-.growth-flame { flex: none; font-size: 1.7rem; display: inline-block; animation: flicker 1.8s ease-in-out infinite; transform-origin: 50% 90%; }
-@keyframes flicker { 50% { scale: 1.12 0.94; rotate: -4deg; } }
+.pishi-growth { flex-wrap: nowrap; justify-content: center; text-align: center; }
 .pishi-says .bubble { border: 3px solid var(--outline); box-shadow: none; }
 .card { border: 3px solid var(--outline); box-shadow: 0 4px 0 var(--outline); }
 

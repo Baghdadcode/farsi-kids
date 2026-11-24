@@ -141,7 +141,6 @@ function ChildHome() {
       </div>
 
       <section className="pishi-growth" aria-label={tr("Pishi växer", "Pishi is growing")} data-testid="pishi-growth" data-stage={stage}>
-        <span className="growth-flame" aria-hidden="true">🔥</span>
         <Label k={stage === 3 ? 'pishi_grown' : 'pishi_grow_hint'} className="growth-name" />
       </section>
 
