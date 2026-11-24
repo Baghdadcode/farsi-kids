@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { PishiJoy, PishiStage } from '../lib/pishi';
+import { DEFAULT_OUTFIT, type Outfit } from '../lib/wardrobe';
 
 /**
  * Pishi, appens persiska katt: rund som en tygdocka, med röd mössa och randig tröja.
@@ -16,6 +17,8 @@ const HAT = '#d8323a';
 const HAT_DARK = '#a8222a';
 const SWEATER = '#2f5fc4';
 const STRIPE = '#f2f5ff';
+const SHIRT = '#3fa57c';
+const SHIRT_COLLAR = '#2b7a5a';
 
 /** Per steg: en kattunge har större ögon och mindre kropp; huvudet är lika stort hela tiden. */
 const SHAPE: Record<PishiStage, { body: number; eye: number; tail: number }> = {
@@ -41,7 +44,7 @@ function Eye({ x, k }: { x: number; k: number }) {
   );
 }
 
-function Head({ stage, mood, joy }: { stage: PishiStage; mood: PishiMood; joy: PishiJoy }) {
+function Head({ stage, mood, joy, outfit }: { stage: PishiStage; mood: PishiMood; joy: PishiJoy; outfit: Outfit }) {
   const k = SHAPE[stage].eye;
   const cheer = mood === 'cheer';
   return (
@@ -82,19 +85,44 @@ function Head({ stage, mood, joy }: { stage: PishiStage; mood: PishiMood; joy: P
       <circle cx="114" cy="104" r="7" fill="#ff8a9a" opacity={cheer || joy > 0 ? 0.55 : 0.3} />
       <path d="M56 106 H40 M57 111 L42 116 M104 106 H120 M103 111 L118 116" stroke={INK} strokeWidth="1.3" strokeLinecap="round" opacity="0.35" />
 
-      {/* Röd mössa, lite på sned, med en fluffig lugg under */}
-      <path d="M60 48 l-3 -9 l8 5 l2 -9 l5 9 l5 -7 l1 11" fill={FUR_SHADE} />
-      <g transform="rotate(-12 80 40)">
-        <path d="M52 44 Q53 8 82 9 Q110 10 110 44 Z" fill={HAT} />
-        <path d="M74 15 Q88 11 100 19" stroke="#ff6a6f" strokeWidth="4" fill="none" strokeLinecap="round" opacity="0.6" />
-        <rect x="47" y="39" width="68" height="12" rx="6" fill={HAT_DARK} />
-      </g>
+      {outfit.face === 'glasses' && (
+        <g fill="none" stroke={INK} strokeWidth="3">
+          <circle cx="62" cy="85" r={15 * k} />
+          <circle cx="98" cy="85" r={15 * k} />
+          <path d={`M${62 + 15 * k} 84 Q80 78 ${98 - 15 * k} 84`} />
+        </g>
+      )}
+
+      {/* En fluffig lugg; mössa eller krona när barnet låst upp dem */}
+      <path d="M70 44 q-6 -12 4 -14 q-2 6 4 8 q0 -10 10 -10 q-6 6 0 12 q4 -4 8 -2 q-4 2 -2 8 z" fill={FUR_SHADE} />
+      {outfit.head === 'hat' && (
+        <g transform="rotate(-12 80 40)">
+          <path d="M52 44 Q53 8 82 9 Q110 10 110 44 Z" fill={HAT} />
+          <path d="M74 15 Q88 11 100 19" stroke="#ff6a6f" strokeWidth="4" fill="none" strokeLinecap="round" opacity="0.6" />
+          <rect x="47" y="39" width="68" height="12" rx="6" fill={HAT_DARK} />
+        </g>
+      )}
+      {outfit.head === 'crown' && (
+        <g>
+          <path d="M54 44 L52 14 L66 28 L80 8 L94 28 L108 14 L106 44 Z" fill="#ffd166" stroke="#e0a800" strokeWidth="2.5" strokeLinejoin="round" />
+          <circle cx="80" cy="34" r="4.5" fill="#d8323a" />
+          <circle cx="64" cy="37" r="3" fill="#2f5fc4" />
+          <circle cx="96" cy="37" r="3" fill="#3fa57c" />
+        </g>
+      )}
+      {outfit.neck === 'scarf' && (
+        <g>
+          <path d="M92 124 q10 4 6 30 l-12 -2 q2 -16 -6 -24z" fill="#e0532f" />
+          <path d="M44 120 Q80 138 116 120 L118 132 Q80 150 42 132 Z" fill="#f26b3a" />
+          <path d="M56 128 v10 M68 131 v10 M80 132 v10 M92 131 v10 M104 128 v10" stroke="#ffb38a" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
+        </g>
+      )}
     </>
   );
 }
 
 /** Hela katten. `stage` 0 = kattunge … 3 = vuxen; `joy` gör den gladare. */
-export function Pishi({ mood = 'happy', stage = 3, joy = 1, className }: { mood?: PishiMood; stage?: PishiStage; joy?: PishiJoy; className?: string }) {
+export function Pishi({ mood = 'happy', stage = 3, joy = 1, outfit = DEFAULT_OUTFIT, className }: { mood?: PishiMood; stage?: PishiStage; joy?: PishiJoy; outfit?: Outfit; className?: string }) {
   const clip = useId();
   const s = SHAPE[stage];
   const top = 200 - s.body * 2.1;
@@ -109,21 +137,35 @@ export function Pishi({ mood = 'happy', stage = 3, joy = 1, className }: { mood?
         fill="none"
         strokeLinecap="round"
       />
-      {/* Randig tröja */}
       <clipPath id={clip}>
         <path d={body} />
       </clipPath>
-      <path d={body} fill={SWEATER} />
-      <g clipPath={`url(#${clip})`}>
-        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-          <rect key={i} x="0" y={200 - i * 12 - 5} width="160" height="5" fill={STRIPE} />
-        ))}
-      </g>
+      {outfit.body === 'sweater' ? (
+        <>
+          {/* Randig tröja */}
+          <path d={body} fill={SWEATER} />
+          <g clipPath={`url(#${clip})`}>
+            {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+              <rect key={i} x="0" y={200 - i * 12 - 5} width="160" height="5" fill={STRIPE} />
+            ))}
+          </g>
+        </>
+      ) : (
+        <>
+          {/* Enkel skjorta med krage och knappar */}
+          <path d={body} fill={SHIRT} />
+          <g clipPath={`url(#${clip})`}>
+            <path d={`M80 ${top + 4} V200`} stroke={SHIRT_COLLAR} strokeWidth="2" />
+            {[0, 1, 2].map((i) => <circle key={i} cx="80" cy={top + 22 + i * 16} r="2.6" fill="#fff" />)}
+          </g>
+          <path d={`M64 ${top + 2} L80 ${top + 16} L96 ${top + 2} L90 ${top - 4} L80 ${top + 6} L70 ${top - 4} Z`} fill="#fff" />
+        </>
+      )}
       {/* Vantar */}
       <ellipse cx={80 - s.body * 0.45} cy="200" rx={s.body * 0.3} ry="8" fill={MUZZLE} />
       <ellipse cx={80 + s.body * 0.45} cy="200" rx={s.body * 0.3} ry="8" fill={MUZZLE} />
       <g transform={`translate(0 ${Math.max(0, top - 124)})`}>
-        <Head stage={stage} mood={mood} joy={joy} />
+        <Head stage={stage} mood={mood} joy={joy} outfit={outfit} />
       </g>
       {(mood === 'cheer' || joy === 2) && (
         <>
@@ -137,10 +179,10 @@ export function Pishi({ mood = 'happy', stage = 3, joy = 1, className }: { mood?
 }
 
 /** Bara huvudet – för små ytor (t.ex. bredvid ett "Bra jobbat"). */
-export function PishiHead({ mood = 'happy', stage = 3, size = 80, className }: { mood?: PishiMood; stage?: PishiStage; size?: number; className?: string }) {
+export function PishiHead({ mood = 'happy', stage = 3, size = 80, outfit = DEFAULT_OUTFIT, className }: { mood?: PishiMood; stage?: PishiStage; size?: number; outfit?: Outfit; className?: string }) {
   return (
     <svg className={className} width={size} height={size} viewBox="16 -4 128 136" aria-hidden="true">
-      <Head stage={stage} mood={mood} joy={mood === 'cheer' ? 2 : 1} />
+      <Head stage={stage} mood={mood} joy={mood === 'cheer' ? 2 : 1} outfit={{ ...outfit, neck: undefined }} />
     </svg>
   );
 }

@@ -7,11 +7,13 @@ import { FONT_FAMILY, TraceCanvas, type Evaluator } from '../components/TraceCan
 import type { TraceResult } from '../lib/trace';
 import { PishiHead } from '../components/Pishi';
 import { pishiStage, type PishiStage } from '../lib/pishi';
+import { useOutfit } from '../lib/wardrobe';
 
-function useTracedLetters(): [Set<string>, (id: string) => void, PishiStage] {
+function useTracedLetters(): [Set<string>, (id: string) => void, PishiStage, number] {
   const { api, activeChild } = useApp();
   const [done, setDone] = useState<Set<string>>(new Set());
   const [stage, setStage] = useState<PishiStage>(3);
+  const [stars, setStars] = useState(0);
   useEffect(() => {
     if (!activeChild) return;
     api
@@ -19,10 +21,11 @@ function useTracedLetters(): [Set<string>, (id: string) => void, PishiStage] {
       .then((s) => {
         setDone(new Set(s.letters_traced));
         setStage(pishiStage(Math.max(s.streak.longest, s.streak.current)));
+        setStars(s.stars);
       })
       .catch(() => undefined);
   }, [api, activeChild]);
-  return [done, (id) => setDone((d) => new Set(d).add(id)), stage];
+  return [done, (id) => setDone((d) => new Set(d).add(id)), stage, stars];
 }
 
 export function LettersPage() {
@@ -51,7 +54,8 @@ export function LetterPage({ evaluate }: { evaluate?: Evaluator }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const { alphabet, activeChild, record, play, t } = useApp();
-  const [, markDone, stage] = useTracedLetters();
+  const [, markDone, stage, stars] = useTracedLetters();
+  const [outfit] = useOutfit(activeChild?.id, stars);
   const [form, setForm] = useState<FormName>('isolated');
   const [result, setResult] = useState<TraceResult | null>(null);
   const [resetKey, setResetKey] = useState(0);
@@ -128,7 +132,7 @@ export function LetterPage({ evaluate }: { evaluate?: Evaluator }) {
       <div className="trace-feedback" aria-live="polite">
         {result && (
           <div className={`pishi-says ${result.passed ? 'success' : ''}`}>
-            <PishiHead mood={result.passed ? 'cheer' : 'happy'} stage={stage} size={72} />
+            <PishiHead mood={result.passed ? 'cheer' : 'happy'} stage={stage} outfit={outfit} size={72} />
             <div className="bubble">
               {result.passed ? <Label k="well_done" /> : <Label k="try_again" />}
             </div>

@@ -31,6 +31,14 @@
     "pishi_stage_1": { "fa": "پیشی دارد بزرگ می‌شود", "sv": "Pishi växer", "en": "Pishi is growing" },
     "pishi_stage_2": { "fa": "پیشی تقریباً بزرگ شده", "sv": "Pishi är nästan stor", "en": "Pishi is almost grown" },
     "pishi_stage_3": { "fa": "پیشی بزرگ شده!", "sv": "Pishi är fullvuxen!", "en": "Pishi is all grown up!" },
-    "pishi_days_to_grow": { "fa": "روز تمرین تا بزرگ‌تر شدن", "sv": "dagar i rad till nästa steg", "en": "days in a row to grow" }
+    "pishi_days_to_grow": { "fa": "روز تمرین تا بزرگ‌تر شدن", "sv": "dagar i rad till nästa steg", "en": "days in a row to grow" },
+    "wardrobe": { "fa": "کمد پیشی", "sv": "Pishis garderob", "en": "Pishi's wardrobe" },
+    "wardrobe_more_for": { "fa": "ستارهٔ دیگر برای", "sv": "stjärnor till", "en": "more stars for" },
+    "item_shirt": { "fa": "پیراهن", "sv": "Skjorta", "en": "Shirt" },
+    "item_hat": { "fa": "کلاه قرمز", "sv": "Röd mössa", "en": "Red hat" },
+    "item_sweater": { "fa": "بلوز راه‌راه", "sv": "Randig tröja", "en": "Striped sweater" },
+    "item_scarf": { "fa": "شال‌گردن", "sv": "Halsduk", "en": "Scarf" },
+    "item_glasses": { "fa": "عینک", "sv": "Glasögon", "en": "Glasses" },
+    "item_crown": { "fa": "تاج", "sv": "Krona", "en": "Crown" }
   }
 }

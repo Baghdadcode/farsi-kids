@@ -6,6 +6,7 @@ import { localDate, toPersianDigits } from '../lib/persian';
 import { Label, Stars, Sv } from '../components/common';
 import { Pishi } from '../components/Pishi';
 import { daysToNextStage, pishiJoy, pishiStage, STAGE_DAYS } from '../lib/pishi';
+import { useOutfit } from '../lib/wardrobe';
 
 export function HomePage() {
   const { token, activeChild, children, selectChild, contentError } = useApp();
@@ -69,6 +70,7 @@ function ChildHome() {
   useEffect(() => {
     if (activeChild) api.summary(activeChild.id, localDate()).then(setSummary).catch(() => setSummary(null));
   }, [api, activeChild]);
+  const [outfit] = useOutfit(activeChild?.id, summary?.stars ?? 0);
   if (!activeChild) return null;
   const older = activeChild.age_band === '10-15';
   const greeting = t('pishi_greeting');
@@ -128,7 +130,9 @@ function ChildHome() {
           </Link>
         )}
         <div className="rug" aria-hidden="true" />
-        <Pishi className={`room-pishi stage-${stage}`} stage={stage} joy={joy} />
+        <Link to="/wardrobe" className={`room-pishi stage-${stage}`} aria-label="Pishi">
+          <Pishi stage={stage} joy={joy} outfit={outfit} />
+        </Link>
       </nav>
 
       <section className="pishi-growth" aria-label="Pishi växer" data-testid="pishi-growth" data-stage={stage}>
@@ -142,6 +146,11 @@ function ChildHome() {
           </span>
         )}
       </section>
+
+      <Link className="btn wardrobe-btn" to="/wardrobe">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 7a2 2 0 1 1 2-2" /><path d="M12 7v2L3 16a1.5 1.5 0 0 0 1 2.5h16a1.5 1.5 0 0 0 1-2.5L12 9" /></svg>
+        <Label k="wardrobe" />
+      </Link>
 
       {summary && summary.rewards.some((r) => r.earned) && (
         <section className="reward-strip" aria-label="Belöningar">
