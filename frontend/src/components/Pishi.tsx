@@ -50,10 +50,14 @@ function Head({ stage, mood, joy, outfit }: { stage: PishiStage; mood: PishiMood
   return (
     <>
       {/* Små runda öron, långt isär som hos en persisk katt */}
-      <path d="M34 66 Q30 30 60 42 Z" fill={FUR} />
-      <path d="M126 66 Q130 30 100 42 Z" fill={FUR} />
-      <path d="M40 58 Q39 40 55 46 Z" fill="#f5a3a8" />
-      <path d="M120 58 Q121 40 105 46 Z" fill="#f5a3a8" />
+      <g className="pishi-ear left">
+        <path d="M34 66 Q30 30 60 42 Z" fill={FUR} />
+        <path d="M40 58 Q39 40 55 46 Z" fill="#f5a3a8" />
+      </g>
+      <g className="pishi-ear right">
+        <path d="M126 66 Q130 30 100 42 Z" fill={FUR} />
+        <path d="M120 58 Q121 40 105 46 Z" fill="#f5a3a8" />
+      </g>
       {/* Runt, platt ansikte med fluffiga kinder */}
       <ellipse cx="80" cy="84" rx="50" ry="45" fill={FUR} />
       <ellipse cx="34" cy="98" rx="12" ry="10" fill={FUR} />
@@ -64,10 +68,10 @@ function Head({ stage, mood, joy, outfit }: { stage: PishiStage; mood: PishiMood
       {cheer ? (
         <path d="M51 86 q11 -12 22 0 M87 86 q11 -12 22 0" stroke={INK} strokeWidth="4" fill="none" strokeLinecap="round" />
       ) : (
-        <>
+        <g className="pishi-eyes">
           <Eye x={62} k={k} />
           <Eye x={98} k={k} />
-        </>
+        </g>
       )}
 
       <path d="M75.5 99 q4.5 -3 9 0 q-1 4 -4.5 5.5 q-3.5 -1.5 -4.5 -5.5z" fill="#f07c8c" />
@@ -128,15 +132,17 @@ export function Pishi({ mood = 'happy', stage = 3, joy = 1, outfit = DEFAULT_OUT
   const top = 200 - s.body * 2.1;
   const body = `M${80 - s.body} 200 Q${80 - s.body} ${top} 80 ${top} Q${80 + s.body} ${top} ${80 + s.body} 200 Z`;
   return (
-    <svg className={className} viewBox="0 0 160 210" aria-hidden="true">
+    <svg className={`pishi-anim ${className ?? ''}`} viewBox="0 0 160 210" aria-hidden="true">
       {/* Fluffig svans */}
       <path
+        className="pishi-tail"
         d={`M${80 + s.body * 0.7} 196 q${34 * s.tail} 4 ${30 * s.tail} -${40 * s.tail} q-2 -${16 * s.tail} ${10 * s.tail} -${22 * s.tail}`}
         stroke={FUR}
         strokeWidth={16 * s.tail}
         fill="none"
         strokeLinecap="round"
       />
+      <g className="pishi-body">
       <clipPath id={clip}>
         <path d={body} />
       </clipPath>
@@ -164,15 +170,18 @@ export function Pishi({ mood = 'happy', stage = 3, joy = 1, outfit = DEFAULT_OUT
       {/* Vantar */}
       <ellipse cx={80 - s.body * 0.45} cy="200" rx={s.body * 0.3} ry="8" fill={MUZZLE} />
       <ellipse cx={80 + s.body * 0.45} cy="200" rx={s.body * 0.3} ry="8" fill={MUZZLE} />
+      </g>
       <g transform={`translate(0 ${Math.max(0, top - 124)})`}>
-        <Head stage={stage} mood={mood} joy={joy} outfit={outfit} />
+        <g className="pishi-head">
+          <Head stage={stage} mood={mood} joy={joy} outfit={outfit} />
+        </g>
       </g>
       {(mood === 'cheer' || joy === 2) && (
-        <>
+        <g className="pishi-sparkles">
           <Sparkle x={18} y={60} s={8} />
           <Sparkle x={146} y={34} s={6} />
           <Sparkle x={150} y={120} s={5} />
-        </>
+        </g>
       )}
     </svg>
   );
@@ -181,8 +190,10 @@ export function Pishi({ mood = 'happy', stage = 3, joy = 1, outfit = DEFAULT_OUT
 /** Bara huvudet – för små ytor (t.ex. bredvid ett "Bra jobbat"). */
 export function PishiHead({ mood = 'happy', stage = 3, size = 80, outfit = DEFAULT_OUTFIT, className }: { mood?: PishiMood; stage?: PishiStage; size?: number; outfit?: Outfit; className?: string }) {
   return (
-    <svg className={className} width={size} height={size} viewBox="16 -4 128 136" aria-hidden="true">
-      <Head stage={stage} mood={mood} joy={mood === 'cheer' ? 2 : 1} outfit={{ ...outfit, neck: undefined }} />
+    <svg className={`pishi-anim ${className ?? ''}`} width={size} height={size} viewBox="16 -4 128 136" aria-hidden="true">
+      <g className="pishi-head">
+        <Head stage={stage} mood={mood} joy={mood === 'cheer' ? 2 : 1} outfit={{ ...outfit, neck: undefined }} />
+      </g>
     </svg>
   );
 }

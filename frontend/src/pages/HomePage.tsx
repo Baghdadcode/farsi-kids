@@ -5,6 +5,7 @@ import type { ChildSummary } from '../lib/api';
 import { localDate, toPersianDigits } from '../lib/persian';
 import { LanguageSwitch, Label, Stars, Sv } from '../components/common';
 import { Pishi } from '../components/Pishi';
+import { StickerLink } from '../components/StickerLink';
 import { daysToNextStage, pishiJoy, pishiStage, STAGE_DAYS } from '../lib/pishi';
 import { useOutfit } from '../lib/wardrobe';
 
@@ -168,33 +169,33 @@ function ChildHome() {
       </section>
 
       <nav className="sticker-grid" aria-label={tr("Övningar", "Activities")}>
-        <Link to="/letters" className="sticker-card c-teal">
+        <StickerLink to="/letters" className="sticker-card c-teal">
           <span className="tape" aria-hidden="true" />
           <span className="sticker-glyph" aria-hidden="true">ت</span>
           <Label k="letters" />
-        </Link>
-        <Link to="/words" className="sticker-card c-coral">
+        </StickerLink>
+        <StickerLink to="/words" className="sticker-card c-coral">
           <span className="tape" aria-hidden="true" />
           <svg className="sticker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /></svg>
           <Label k="words" />
-        </Link>
-        <Link to="/stories" className="sticker-card c-purple">
+        </StickerLink>
+        <StickerLink to="/stories" className="sticker-card c-purple">
           <span className="tape" aria-hidden="true" />
           <svg className="sticker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2z" /><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z" /></svg>
           <Label k="stories" />
-        </Link>
+        </StickerLink>
         {older && (
-          <Link to="/build" className="sticker-card c-blue">
+          <StickerLink to="/build" className="sticker-card c-blue">
             <span className="tape" aria-hidden="true" />
             <span className="sticker-glyph small" aria-hidden="true">کلم</span>
             <Label k="build" />
-          </Link>
+          </StickerLink>
         )}
-        <Link to="/wardrobe" className="sticker-card c-yellow">
+        <StickerLink to="/wardrobe" className="sticker-card c-yellow">
           <span className="tape" aria-hidden="true" />
           <svg className="sticker-icon" viewBox="0 0 120 120" aria-hidden="true"><g transform="rotate(-12 60 60)"><path d="M18 80 Q20 14 62 16 Q102 18 102 80 Z" fill="#d8323a" /><rect x="10" y="74" width="100" height="18" rx="9" fill="#a8222a" /></g></svg>
           <Label k="wardrobe" />
-        </Link>
+        </StickerLink>
       </nav>
 
       {summary && summary.rewards.some((r) => r.earned) && (
