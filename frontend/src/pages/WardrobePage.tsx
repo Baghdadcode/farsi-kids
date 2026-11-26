@@ -5,7 +5,7 @@ import { localDate, toPersianDigits } from '../lib/persian';
 import { pishiJoy, pishiStage } from '../lib/pishi';
 import { ITEMS, isUnlocked, nextItem, toggleItem, useOutfit, type ItemId } from '../lib/wardrobe';
 import { Label, Stars, TopBar } from '../components/common';
-import { Pishi } from '../components/Pishi';
+import { TapPishi } from '../components/Pishi';
 
 /** Små bilder av plaggen i garderoben. */
 function ItemIcon({ id }: { id: ItemId }) {
@@ -57,7 +57,7 @@ export function WardrobePage() {
     <main className="page house">
       <TopBar title={<Label k="wardrobe" />} />
       <div className="wardrobe-stage">
-        <Pishi className="wardrobe-pishi" stage={stage} joy={joy} outfit={outfit} />
+        <TapPishi className="wardrobe-pishi" label="Pishi" stage={stage} joy={joy} outfit={outfit} />
       </div>
       <div className="wardrobe-status">
         <span className="pill"><Stars n={stars} /></span>

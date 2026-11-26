@@ -4,6 +4,7 @@ import { useApp } from '../lib/app-context';
 import type { Story } from '../lib/api';
 import { activeWordIndex, flattenWords, hasTimings, type PlacedWord } from '../lib/story';
 import { Label, ReviewBadge, Sv, TopBar } from '../components/common';
+import { StickerLink } from '../components/StickerLink';
 import { FONT_FAMILY } from '../components/TraceCanvas';
 
 /** Lista över sagor och sånger. Innehållet kommer från content/<språk>/stories.json. */
@@ -25,12 +26,12 @@ export function StoriesPage() {
       <ul className="story-list">
         {stories.map((s) => (
           <li key={s.id}>
-            <Link className="story-card" to={`/stories/${s.id}`}>
+            <StickerLink className="story-card" to={`/stories/${s.id}`}>
               <span className="example-emoji" aria-hidden="true">{s.emoji}</span>
               <span className="story-title" style={{ fontFamily: FONT_FAMILY }}>{s.title}</span>
               <span className="help" dir="ltr">{s.kind === 'song' ? '🎵 ' : ''}{s.title_translation[helpLanguage]}</span>
               <ReviewBadge status={s.review} />
-            </Link>
+            </StickerLink>
           </li>
         ))}
       </ul>
