@@ -179,6 +179,29 @@ pub struct StoryList {
     pub stories: Vec<Story>,
 }
 
+/// En enhet på lärstigen: några nya bokstäver. Orden som går att läsa med dem
+/// (och bokstäverna från tidigare enheter) räknas fram av appen.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct PathUnit {
+    pub id: String,
+    pub emoji: String,
+    /// Bokstavs-id:n i den ordning de lärs ut.
+    pub letters: Vec<String>,
+}
+
+/// Lärstigen: bokstäverna i undervisningsordning, uppdelade i enheter.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
+pub struct LearningPath {
+    pub language: String,
+    #[serde(default = "needs_review")]
+    pub review: String,
+    pub units: Vec<PathUnit>,
+}
+
+fn needs_review() -> String {
+    "needs_review".into()
+}
+
 /// Allt innehåll för ett aktivt språk.
 #[derive(Debug, Clone)]
 pub struct LanguageContent {
@@ -186,6 +209,7 @@ pub struct LanguageContent {
     pub words: WordList,
     pub sentences: SentenceList,
     pub stories: StoryList,
+    pub path: LearningPath,
 }
 
 #[derive(Debug, Clone)]
@@ -224,6 +248,12 @@ impl Content {
             } else {
                 StoryList { language: lang.code.clone(), stories: vec![] }
             };
+            // Utan path.json blir stigen alfabetet i grupper om fyra.
+            let path: LearningPath = if optional("path.json") {
+                read_json(&dir.join("path.json"))?
+            } else {
+                default_path(&lang.code, &alphabet)
+            };
             let audio_dir = dir.join("audio");
             for s in sentences.sentences.iter_mut().filter(|s| s.audio.is_none()) {
                 s.audio = find_audio(&audio_dir, &format!("sentence-{}", s.id));
@@ -231,7 +261,7 @@ impl Content {
             for s in stories.stories.iter_mut().filter(|s| s.audio.is_none()) {
                 s.audio = find_audio(&audio_dir, &format!("story-{}", s.id));
             }
-            by_language.insert(lang.code.clone(), LanguageContent { alphabet, words, sentences, stories });
+            by_language.insert(lang.code.clone(), LanguageContent { alphabet, words, sentences, stories, path });
         }
         let content = Content { root: root.to_path_buf(), languages, ui, by_language };
         content.validate()?;
@@ -279,6 +309,27 @@ impl Content {
                 if w.word.trim().is_empty() || w.translit.trim().is_empty() {
                     return invalid(format!("{code}: ord {} saknar text", w.id));
                 }
+            }
+            if lc.path.language != *code {
+                return invalid(format!("{code}: språkkod i path.json stämmer inte"));
+            }
+            let mut unit_ids = HashSet::new();
+            let mut path_letters = HashSet::new();
+            for u in &lc.path.units {
+                if !unit_ids.insert(u.id.as_str()) || !valid_slug(&u.id) || u.letters.is_empty() {
+                    return invalid(format!("{code}: ogiltig, tom eller dubblett-enhet {} på lärstigen", u.id));
+                }
+                for l in &u.letters {
+                    if !ids.contains(l.as_str()) {
+                        return invalid(format!("{code}: okänd bokstav {l} på lärstigen"));
+                    }
+                    if !path_letters.insert(l.as_str()) {
+                        return invalid(format!("{code}: bokstaven {l} finns två gånger på lärstigen"));
+                    }
+                }
+            }
+            if !lc.path.units.is_empty() && path_letters.len() != ids.len() {
+                return invalid(format!("{code}: lärstigen måste ta med alla {} bokstäver", ids.len()));
             }
             let known_word = |item: &str| item.strip_prefix("word:").is_some_and(|id| wids.contains(id));
             let mut sids = HashSet::new();
@@ -352,8 +403,28 @@ impl Content {
                     + lc.words.words.iter().filter(|w| w.review != "ok").count()
                     + lc.sentences.sentences.iter().filter(|s| s.review != "ok").count()
                     + lc.stories.stories.iter().filter(|s| s.review != "ok").count()
+                    + usize::from(lc.path.review != "ok")
             })
             .sum()
+    }
+}
+
+/// Standardstig när `path.json` saknas: alfabetet i grupper om fyra.
+pub fn default_path(code: &str, alphabet: &Alphabet) -> LearningPath {
+    let mut letters: Vec<&Letter> = alphabet.letters.iter().collect();
+    letters.sort_by_key(|l| l.order);
+    LearningPath {
+        language: code.to_string(),
+        review: "ok".into(),
+        units: letters
+            .chunks(4)
+            .enumerate()
+            .map(|(i, chunk)| PathUnit {
+                id: format!("u{}", i + 1),
+                emoji: "⭐".into(),
+                letters: chunk.iter().map(|l| l.id.clone()).collect(),
+            })
+            .collect(),
     }
 }
 
@@ -519,6 +590,36 @@ mod tests {
         let fa = c.language("fa-IR").unwrap();
         assert_eq!(fa.stories.language, "fa-IR");
         assert_eq!(fa.sentences.language, "fa-IR");
+    }
+
+    #[test]
+    fn learning_path_covers_every_letter_once_starting_with_easy_letters() {
+        let c = repo_content();
+        let fa = c.language("fa-IR").unwrap();
+        let all: Vec<&str> = fa.path.units.iter().flat_map(|u| u.letters.iter().map(String::as_str)).collect();
+        assert_eq!(all.len(), 32);
+        assert_eq!(&all[..4], ["alef", "be", "dal", "mim"]);
+
+        let mut c = repo_content();
+        c.by_language.get_mut("fa-IR").unwrap().path.units[1].letters.push("alef".into());
+        assert!(c.validate().is_err(), "samma bokstav två gånger");
+        let mut c = repo_content();
+        c.by_language.get_mut("fa-IR").unwrap().path.units[0].letters.pop();
+        assert!(c.validate().is_err(), "en bokstav saknas");
+        let mut c = repo_content();
+        c.by_language.get_mut("fa-IR").unwrap().path.units[0].letters[0] = "nope".into();
+        assert!(c.validate().is_err(), "okänd bokstav");
+    }
+
+    #[test]
+    fn default_path_groups_the_alphabet_in_fours() {
+        let c = repo_content();
+        let p = default_path("fa-IR", &c.language("fa-IR").unwrap().alphabet);
+        assert_eq!(p.units.len(), 8);
+        assert_eq!(p.units[0].letters, ["alef", "be", "pe", "te"]);
+        let mut c = c;
+        c.by_language.get_mut("fa-IR").unwrap().path = p;
+        assert!(c.validate().is_ok());
     }
 
     #[test]

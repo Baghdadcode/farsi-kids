@@ -957,6 +957,48 @@
         }
       }
     },
+    "/api/v1/content/{lang}/path": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Lärstigen: bokstäverna i undervisningsordning, i enheter.",
+        "operationId": "path",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "fa-IR"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningPath"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/content/{lang}/sentences": {
       "get": {
         "tags": [
@@ -1431,11 +1473,20 @@
           "words_heard",
           "words_built",
           "total_events",
-          "last_14_days"
+          "last_14_days",
+          "memory",
+          "due_today",
+          "mastered"
         ],
         "properties": {
           "child": {
             "$ref": "#/components/schemas/Child"
+          },
+          "due_today": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Antal saker som ska repeteras i dag (eller tidigare).",
+            "minimum": 0
           },
           "last_14_days": {
             "type": "array",
@@ -1450,6 +1501,19 @@
               "type": "string"
             },
             "description": "Bokstavs-id:n som spårats (t.ex. `alef`)."
+          },
+          "mastered": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Antal saker som sitter (låda 3 eller högre).",
+            "minimum": 0
+          },
+          "memory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemoryItem"
+            },
+            "description": "Hur väl barnet minns varje bokstav och ord det övat i minnesövningar."
           },
           "rewards": {
             "type": "array",
@@ -1745,6 +1809,28 @@
           }
         }
       },
+      "LearningPath": {
+        "type": "object",
+        "description": "Lärstigen: bokstäverna i undervisningsordning, uppdelade i enheter.",
+        "required": [
+          "language",
+          "units"
+        ],
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "review": {
+            "type": "string"
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PathUnit"
+            }
+          }
+        }
+      },
       "Letter": {
         "type": "object",
         "required": [
@@ -1802,6 +1888,49 @@
           },
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "MemoryItem": {
+        "type": "object",
+        "required": [
+          "item_id",
+          "level",
+          "due",
+          "last_seen",
+          "correct",
+          "wrong"
+        ],
+        "properties": {
+          "correct": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "due": {
+            "type": "string",
+            "format": "date",
+            "description": "När saken ska repeteras (barnets lokala datum)."
+          },
+          "item_id": {
+            "type": "string",
+            "description": "T.ex. `letter:be` eller `word:maman`."
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date",
+            "description": "Senaste dagen barnet svarade på saken."
+          },
+          "level": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Låda 0–5. 0 = övas men inte rätt än, 1 = rätt en gång, 3 eller mer = sitter.",
+            "minimum": 0
+          },
+          "wrong": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -1869,6 +1998,30 @@
           }
         }
       },
+      "PathUnit": {
+        "type": "object",
+        "description": "En enhet på lärstigen: några nya bokstäver. Orden som går att läsa med dem\n(och bokstäverna från tidigare enheter) räknas fram av appen.",
+        "required": [
+          "id",
+          "emoji",
+          "letters"
+        ],
+        "properties": {
+          "emoji": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "letters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Bokstavs-id:n i den ordning de lärs ut."
+          }
+        }
+      },
       "PinRequest": {
         "type": "object",
         "required": [
@@ -1902,7 +2055,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`letter_traced`, `word_heard`, `word_built`, `sentence_built` eller `story_read`."
+            "description": "`letter_traced`, `word_heard`, `word_built`, `sentence_built`, `story_read` eller\n`recall` (ett svar i en minnesövning: `score` 100 = rätt, 0 = fel)."
           },
           "local_date": {
             "type": "string",

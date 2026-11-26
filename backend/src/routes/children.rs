@@ -1,5 +1,5 @@
 use crate::auth::AuthParent;
-use crate::domain::{rewards, streak};
+use crate::domain::{memory, rewards, streak};
 use crate::error::{ApiError, ApiResult};
 use crate::{AppState, CONSENT_VERSION};
 use axum::extract::{Path, Query, State};
@@ -14,7 +14,7 @@ use uuid::Uuid;
 pub const AGE_BANDS: [&str; 3] = ["6-9", "10-15", "adult"];
 /// Kontoinnehavarens egen profil (13 år eller äldre).
 pub const ADULT: &str = "adult";
-pub const EVENT_KINDS: [&str; 5] = ["letter_traced", "word_heard", "word_built", "sentence_built", "story_read"];
+pub const EVENT_KINDS: [&str; 6] = ["letter_traced", "word_heard", "word_built", "sentence_built", "story_read", "recall"];
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
 pub struct Child {
@@ -164,7 +164,8 @@ pub async fn delete(State(state): State<AppState>, auth: AuthParent, Path(id): P
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct ProgressEventRequest {
-    /// `letter_traced`, `word_heard`, `word_built`, `sentence_built` eller `story_read`.
+    /// `letter_traced`, `word_heard`, `word_built`, `sentence_built`, `story_read` eller
+    /// `recall` (ett svar i en minnesövning: `score` 100 = rätt, 0 = fel).
     pub kind: String,
     /// T.ex. `letter:alef` eller `word:maman`.
     pub item_id: String,
@@ -189,6 +190,12 @@ pub async fn record_event(State(state): State<AppState>, auth: AuthParent, Path(
         if !(0..=100).contains(&s) {
             return Err(ApiError::bad_request("score måste vara 0–100"));
         }
+    }
+    if req.kind == "recall" && !matches!(req.score, Some(0) | Some(100)) {
+        return Err(ApiError::bad_request("recall kräver score 0 (fel) eller 100 (rätt)"));
+    }
+    if req.kind == "recall" && !(req.item_id.starts_with("letter:") || req.item_id.starts_with("word:")) {
+        return Err(ApiError::bad_request("recall gäller bara bokstäver och ord"));
     }
     let today = Utc::now().date_naive();
     if req.local_date < today - Duration::days(1) || req.local_date > today + Duration::days(1) {
@@ -220,6 +227,12 @@ pub struct ChildSummary {
     pub total_events: i64,
     /// Antal övningar per dag de senaste 14 dagarna (äldst först).
     pub last_14_days: Vec<DayActivity>,
+    /// Hur väl barnet minns varje bokstav och ord det övat i minnesövningar.
+    pub memory: Vec<memory::MemoryItem>,
+    /// Antal saker som ska repeteras i dag (eller tidigare).
+    pub due_today: u32,
+    /// Antal saker som sitter (låda 3 eller högre).
+    pub mastered: u32,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -240,6 +253,15 @@ pub async fn summary(State(state): State<AppState>, auth: AuthParent, Path(id): 
     let days: Vec<(NaiveDate, i64)> = sqlx::query_as("SELECT local_date, count(*) FROM progress_events WHERE child_id = $1 GROUP BY local_date ORDER BY local_date")
         .bind(id).fetch_all(&state.pool).await?;
 
+    let answers: Vec<(String, NaiveDate, Option<i16>)> = sqlx::query_as(
+        "SELECT item_id, local_date, score FROM progress_events WHERE child_id = $1 AND kind = 'recall' ORDER BY local_date, created_at, id")
+        .bind(id).fetch_all(&state.pool).await?;
+    let answers: Vec<memory::Answer> = answers
+        .into_iter()
+        .map(|(item_id, date, score)| memory::Answer { item_id, date, correct: score.unwrap_or(0) >= 50 })
+        .collect();
+    let memory = memory::replay(&answers);
+
     let strip = |kind: &str, prefix: &str| -> Vec<String> {
         items.iter().filter(|(k, _)| k == kind).filter_map(|(_, i)| i.strip_prefix(prefix).map(str::to_string)).collect()
     };
@@ -257,6 +279,8 @@ pub async fn summary(State(state): State<AppState>, auth: AuthParent, Path(id): 
         distinct_words_heard: words_heard.len() as u32,
         distinct_words_built: words_built.len() as u32,
         longest_streak: streak.longest,
+        remembered: memory.iter().filter(|m| m.is_remembered()).count() as u32,
+        mastered: memory.iter().filter(|m| m.is_mastered()).count() as u32,
     };
     let per_day: BTreeMap<NaiveDate, i64> = days.iter().cloned().collect();
     let last_14_days = (0..14)
@@ -276,6 +300,9 @@ pub async fn summary(State(state): State<AppState>, auth: AuthParent, Path(id): 
         words_heard,
         words_built,
         last_14_days,
+        due_today: memory.iter().filter(|m| m.is_due(today)).count() as u32,
+        mastered: stats.mastered,
+        memory,
     }))
 }
 

@@ -160,12 +160,49 @@ async fn progress_for_8_letters_and_20_words_shows_in_parent_summary() {
     assert_eq!(sum["words_heard"].as_array().unwrap().len(), 20);
     assert_eq!(sum["streak"]["current"], 1);
     assert_eq!(sum["streak"]["active_today"], true);
-    assert_eq!(sum["stars"], 28);
+    assert_eq!(sum["stars"], 8, "spårade bokstäver ger stjärnor, att bara lyssna gör det inte");
     let earned: Vec<&str> = sum["rewards"].as_array().unwrap().iter()
         .filter(|r| r["earned"] == true).map(|r| r["id"].as_str().unwrap()).collect();
     assert!(earned.contains(&"letters_8") && earned.contains(&"words_20"), "{earned:?}");
     assert_eq!(sum["last_14_days"].as_array().unwrap().len(), 14);
     assert_eq!(sum["last_14_days"][13]["count"], 28);
+}
+
+#[tokio::test]
+async fn recall_answers_build_memory_and_stars() {
+    let Some((app, _)) = setup().await else { return };
+    let (t, _) = register(&app).await;
+    let (_, child) = call(&app, Method::POST, "/api/v1/children", Some(&t),
+        Some(json!({"nickname": "Nika", "age_band": "6-9", "guardian_consent": true}))).await;
+    let id = child["id"].as_str().unwrap().to_string();
+    let post = |item: &str, score: i64| json!({"kind": "recall", "item_id": item, "score": score, "local_date": today()});
+
+    for (item, score) in [("word:nan", 100), ("word:nan", 100), ("letter:be", 0), ("word:baba", 0), ("word:baba", 100)] {
+        let (s, v) = call(&app, Method::POST, &format!("/api/v1/children/{id}/events"), Some(&t), Some(post(item, score))).await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+    }
+    for bad in [post("word:nan", 50), post("story:x", 100), json!({"kind": "recall", "item_id": "word:nan", "local_date": today()})] {
+        let (s, _) = call(&app, Method::POST, &format!("/api/v1/children/{id}/events"), Some(&t), Some(bad)).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+    }
+
+    let (s, sum) = call(&app, Method::GET, &format!("/api/v1/children/{id}/summary?today={}", today()), Some(&t), None).await;
+    assert_eq!(s, StatusCode::OK);
+    let memory = sum["memory"].as_array().unwrap();
+    let get = |item: &str| memory.iter().find(|m| m["item_id"] == item).unwrap().clone();
+    assert_eq!(get("word:nan")["level"], 1, "rätt två gånger samma dag räknas en gång");
+    assert_eq!(get("word:nan")["correct"], 2);
+    assert_eq!(get("word:baba")["level"], 1, "fel och sedan rätt");
+    assert_eq!(get("letter:be")["level"], 0);
+    assert_eq!(get("letter:be")["due"], today());
+    assert_eq!(sum["due_today"], 1, "bara bokstaven som var fel ska övas igen i dag");
+    assert_eq!(sum["mastered"], 0);
+    assert_eq!(sum["stars"], 2);
+
+    let (s, path) = call(&app, Method::GET, "/api/v1/content/fa-IR/path", None, None).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(path["units"].as_array().unwrap().len(), 10);
+    assert_eq!(path["units"][0]["letters"][0], "alef");
 }
 
 fn multipart(fields: &[(&str, &str)], audio: &[u8]) -> (String, Vec<u8>) {

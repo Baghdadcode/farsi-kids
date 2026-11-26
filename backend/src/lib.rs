@@ -56,7 +56,7 @@ impl Modify for BearerAuth {
         routes::children::list, routes::children::create, routes::children::update, routes::children::delete,
         routes::children::record_event, routes::children::summary,
         routes::recordings::list, routes::recordings::upload, routes::recordings::audio, routes::recordings::delete,
-        routes::content::languages, routes::content::ui, routes::content::alphabet, routes::content::words, routes::content::sentences, routes::content::stories, routes::content::audio,
+        routes::content::languages, routes::content::ui, routes::content::alphabet, routes::content::words, routes::content::sentences, routes::content::stories, routes::content::path, routes::content::audio,
     ),
     modifiers(&BearerAuth),
     tags(
@@ -108,6 +108,7 @@ pub fn router(state: AppState) -> Router {
         .route("/content/{lang}/words", get(content::words))
         .route("/content/{lang}/sentences", get(content::sentences))
         .route("/content/{lang}/stories", get(content::stories))
+        .route("/content/{lang}/path", get(content::path))
         .route("/content/{lang}/audio/{file}", get(content::audio));
 
     Router::new()
