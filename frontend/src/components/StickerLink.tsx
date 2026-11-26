@@ -11,7 +11,7 @@ const reducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion
  * och sprider stjärnor, och sedan öppnas sidan. Utan animationer (systeminställning)
  * öppnas sidan direkt.
  */
-export function StickerLink({ to, className = '', children }: { to: string; className?: string; children: ReactNode }) {
+export function StickerLink({ to, className = '', children, 'aria-label': ariaLabel }: { to: string; className?: string; children: ReactNode; 'aria-label'?: string }) {
   const navigate = useNavigate();
   const [tapped, setTapped] = useState(false);
   const timer = useRef<number | null>(null);
@@ -27,7 +27,7 @@ export function StickerLink({ to, className = '', children }: { to: string; clas
   };
 
   return (
-    <Link to={to} className={`${className}${tapped ? ' tapped' : ''}`} onClick={onClick}>
+    <Link to={to} className={`${className}${tapped ? ' tapped' : ''}`} onClick={onClick} aria-label={ariaLabel}>
       {children}
       {tapped && (
         <span className="sticker-burst" aria-hidden="true">

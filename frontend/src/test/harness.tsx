@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import alphabet from '../../../content/fa-IR/alphabet.json';
 import words from '../../../content/fa-IR/words.json';
 import ui from '../../../content/ui.json';
+import path from '../../../content/fa-IR/path.json';
 import { AppProvider } from '../lib/app-context';
 import type { OAuthReturn } from '../lib/oauth-return';
 import type { Child, ChildSummary, Parent, Recording, Sentence, Story } from '../lib/api';
@@ -34,6 +35,9 @@ export function summary(over: Partial<ChildSummary> = {}): ChildSummary {
     words_built: [],
     total_events: 28,
     last_14_days: Array.from({ length: 14 }, (_, i) => ({ date: `2026-11-${String(6 + i).padStart(2, '0')}`, count: i === 13 ? 28 : 0 })),
+    memory: [],
+    due_today: 0,
+    mastered: 0,
     ...over,
   };
 }
@@ -64,6 +68,7 @@ export function fakeBackend(opts: {
     'GET /api/v1/content/fa-IR/alphabet': () => alphabet,
     'GET /api/v1/content/fa-IR/words': () => words,
     'GET /api/v1/content/ui': () => ui,
+    'GET /api/v1/content/fa-IR/path': () => path,
     'GET /api/v1/content/fa-IR/sentences': () => ({ language: 'fa-IR', sentences: opts.sentences ?? [] }),
     'GET /api/v1/content/fa-IR/stories': () => ({ language: 'fa-IR', stories: opts.stories ?? [] }),
     'GET /api/v1/account': () => (opts.loggedIn === false ? { status: 401 } : { ...parent, ...opts.parent }),

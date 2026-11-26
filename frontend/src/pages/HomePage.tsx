@@ -157,6 +157,22 @@ function ChildHome() {
         </div>
       </section>
 
+      <nav className="learn-row" aria-label={tr("Lär dig", "Learn")}>
+        <StickerLink to="/path" className="sticker-card big c-teal" aria-label={tr("Min stig", "My path")}>
+          <span className="tape" aria-hidden="true" />
+          <span className="sticker-glyph" aria-hidden="true">🐾</span>
+          <Label k="path" />
+        </StickerLink>
+        <StickerLink to="/review" className="sticker-card big c-coral" aria-label={`${tr("Dagens repetition", "Today's review")}: ${summary?.due_today ?? 0}`}>
+          <span className="tape" aria-hidden="true" />
+          <span className="sticker-glyph" aria-hidden="true">🧠</span>
+          <Label k="review_today" />
+          <span className={`due-badge${(summary?.due_today ?? 0) === 0 ? ' none' : ''}`} data-testid="due-today">
+            {(summary?.due_today ?? 0) > 0 ? toPersianDigits(summary!.due_today) : '✓'}
+          </span>
+        </StickerLink>
+      </nav>
+
       <nav className="sticker-grid" aria-label={tr("Övningar", "Activities")}>
         <StickerLink to="/letters" className="sticker-card c-teal">
           <span className="tape" aria-hidden="true" />
