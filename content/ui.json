@@ -34,6 +34,7 @@
     "which_word": { "fa": "کدام کلمه؟", "sv": "Vilket ord är det?", "en": "Which word is it?" },
     "which_letter": { "fa": "کدام حرف؟", "sv": "Vilken bokstav är det?", "en": "Which letter is it?" },
     "spell_word": { "fa": "کلمه را بساز", "sv": "Bygg ordet", "en": "Build the word" },
+    "say_it": { "fa": "بگو!", "sv": "Säg ordet", "en": "Say the word" },
     "all_done": { "fa": "تمام شد!", "sv": "Klart!", "en": "All done!" },
     "sticker_book": { "fa": "دفتر برچسب", "sv": "Klistermärkesboken", "en": "Sticker book" },
     "grownups": { "fa": "بزرگ‌ترها", "sv": "För vuxna", "en": "For grown-ups" },

@@ -1472,6 +1472,7 @@
           "letters_traced",
           "words_heard",
           "words_built",
+          "words_spoken",
           "total_events",
           "last_14_days",
           "memory",
@@ -1545,6 +1546,13 @@
               "type": "string"
             },
             "description": "Ord-id:n som lyssnats på."
+          },
+          "words_spoken": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ord som barnet sagt högt (säg och jämför, eller till någon hemma)."
           }
         }
       },
@@ -2055,7 +2063,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`letter_traced`, `word_heard`, `word_built`, `sentence_built`, `story_read` eller\n`recall` (ett svar i en minnesövning: `score` 100 = rätt, 0 = fel)."
+            "description": "`letter_traced`, `word_heard`, `word_built`, `sentence_built`, `story_read` eller\n`recall` (ett svar i en minnesövning: `score` 100 = rätt, 0 = fel) eller\n`word_spoken` (barnet sa ordet högt; rösten sparas inte)."
           },
           "local_date": {
             "type": "string",
@@ -2554,6 +2562,13 @@
           },
           "translit": {
             "type": "string"
+          },
+          "vowelled": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Ordet med vokaltecken (zebar, zir, pish, tashdid) för nybörjare. Samma bokstäver som `word`."
           },
           "word": {
             "type": "string"

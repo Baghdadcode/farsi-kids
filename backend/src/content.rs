@@ -100,6 +100,9 @@ pub struct Word {
     pub id: String,
     pub category: String,
     pub word: String,
+    /// Ordet med vokaltecken (zebar, zir, pish, tashdid) för nybörjare. Samma bokstäver som `word`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vowelled: Option<String>,
     pub translit: String,
     pub meaning: Translations,
     pub emoji: String,
@@ -309,6 +312,11 @@ impl Content {
                 if w.word.trim().is_empty() || w.translit.trim().is_empty() {
                     return invalid(format!("{code}: ord {} saknar text", w.id));
                 }
+                if let Some(v) = &w.vowelled {
+                    if strip_vowel_marks(v) != w.word {
+                        return invalid(format!("{code}: vokaliserade ordet för {} har andra bokstäver än ordet", w.id));
+                    }
+                }
             }
             if lc.path.language != *code {
                 return invalid(format!("{code}: språkkod i path.json stämmer inte"));
@@ -407,6 +415,11 @@ impl Content {
             })
             .sum()
     }
+}
+
+/// Tar bort persiska/arabiska vokaltecken (U+064B–U+0652) och tatweel.
+pub fn strip_vowel_marks(s: &str) -> String {
+    s.chars().filter(|c| !('\u{064B}'..='\u{0652}').contains(c) && *c != '\u{0640}').collect()
 }
 
 /// Standardstig när `path.json` saknas: alfabetet i grupper om fyra.
@@ -609,6 +622,18 @@ mod tests {
         let mut c = repo_content();
         c.by_language.get_mut("fa-IR").unwrap().path.units[0].letters[0] = "nope".into();
         assert!(c.validate().is_err(), "okänd bokstav");
+    }
+
+    #[test]
+    fn vowelled_words_have_the_same_letters() {
+        let c = repo_content();
+        let words = &c.language("fa-IR").unwrap().words.words;
+        let salam = words.iter().find(|w| w.id == "salam").unwrap();
+        assert_eq!(salam.vowelled.as_deref(), Some("سَلام"));
+        let mut c = repo_content();
+        let w = c.by_language.get_mut("fa-IR").unwrap().words.words.iter_mut().find(|w| w.id == "salam").unwrap();
+        w.vowelled = Some("سَلامی".into());
+        assert!(c.validate().is_err());
     }
 
     #[test]

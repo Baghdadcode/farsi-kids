@@ -101,6 +101,31 @@ describe('lektion', () => {
   });
 });
 
+describe('familjeuppdrag och vokaltecken', () => {
+  it('efter lektionen kan barnet säga orden för någon hemma', async () => {
+    const backend = fakeBackend();
+    stubMedia();
+    renderApp(<PracticePage seed={11} />, { route: '/practice/u1', path: '/practice/:unitId' });
+    await playThrough();
+    expect(screen.getByText(/Säg de här orden för någon hemma/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Vi har gjort det/ }));
+    await waitFor(() => {
+      const spoken = recalls(backend.calls).filter((e) => e.kind === 'word_spoken').map((e) => e.item_id).sort();
+      expect(spoken).toEqual(['word:ab', 'word:baba']);
+    });
+  });
+
+  it('visar vokaltecken för ord som är nya, inte för ord som sitter', async () => {
+    fakeBackend({ summary: summary({ memory: [mem('word:salam', 1, '2000-01-01'), mem('word:gol', 3, '2000-01-01')] }) });
+    stubMedia();
+    renderApp(<PracticePage seed={2} />, { route: '/review', path: '/review' });
+    await screen.findByRole('region', { name: 'Övning' });
+    const text = document.body.textContent ?? '';
+    // Repetitionen visar orden skrivna (läs- eller välj-ordövningar) eller som bild.
+    expect(text).not.toContain('گُل');
+  });
+});
+
 describe('dagens repetition', () => {
   it('säger att inget behöver repeteras när inget är dags', async () => {
     fakeBackend({ summary: summary({ memory: [mem('word:nan', 2, '2099-01-01')] }) });

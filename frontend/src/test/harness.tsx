@@ -33,6 +33,7 @@ export function summary(over: Partial<ChildSummary> = {}): ChildSummary {
     letters_traced: ['alef', 'be', 'pe', 'te', 'se', 'jim', 'che', 'he-jimi'],
     words_heard: words.words.slice(0, 20).map((w) => w.id),
     words_built: [],
+    words_spoken: [],
     total_events: 28,
     last_14_days: Array.from({ length: 14 }, (_, i) => ({ date: `2026-11-${String(6 + i).padStart(2, '0')}`, count: i === 13 ? 28 : 0 })),
     memory: [],

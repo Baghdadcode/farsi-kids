@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { readingForm } from '../lib/exercises';
 import { useApp } from '../lib/app-context';
 import { currentUnitIndex, planPath, unitProgress, type UnitPlan, type UnitProgress } from '../lib/path';
 import { useSummary } from '../lib/use-summary';
@@ -115,7 +116,7 @@ export function UnitPage() {
               <li key={w.id}>
                 <span className="word-card static">
                   <span className="word-emoji" aria-hidden="true">{w.emoji}</span>
-                  <span className="word-fa" style={{ fontFamily: FONT_FAMILY }}>{w.word}</span>
+                  <span className="word-fa" style={{ fontFamily: FONT_FAMILY }}>{readingForm(w, level.get(`word:${w.id}`) ?? 0)}</span>
                   <span className="help" dir="ltr">{w.meaning[helpLanguage]}</span>
                   {mark(`word:${w.id}`) && <span className="sound-state" aria-hidden="true">{mark(`word:${w.id}`)}</span>}
                 </span>

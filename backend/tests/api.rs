@@ -181,7 +181,11 @@ async fn recall_answers_build_memory_and_stars() {
         let (s, v) = call(&app, Method::POST, &format!("/api/v1/children/{id}/events"), Some(&t), Some(post(item, score))).await;
         assert_eq!(s, StatusCode::CREATED, "{v}");
     }
-    for bad in [post("word:nan", 50), post("story:x", 100), json!({"kind": "recall", "item_id": "word:nan", "local_date": today()})] {
+    let (s, _) = call(&app, Method::POST, &format!("/api/v1/children/{id}/events"), Some(&t),
+        Some(json!({"kind": "word_spoken", "item_id": "word:nan", "score": 100, "local_date": today()}))).await;
+    assert_eq!(s, StatusCode::CREATED);
+    for bad in [post("word:nan", 50), post("story:x", 100),
+        json!({"kind": "word_spoken", "item_id": "letter:be", "local_date": today()}), json!({"kind": "recall", "item_id": "word:nan", "local_date": today()})] {
         let (s, _) = call(&app, Method::POST, &format!("/api/v1/children/{id}/events"), Some(&t), Some(bad)).await;
         assert_eq!(s, StatusCode::BAD_REQUEST);
     }
@@ -197,7 +201,8 @@ async fn recall_answers_build_memory_and_stars() {
     assert_eq!(get("letter:be")["due"], today());
     assert_eq!(sum["due_today"], 1, "bara bokstaven som var fel ska övas igen i dag");
     assert_eq!(sum["mastered"], 0);
-    assert_eq!(sum["stars"], 2);
+    assert_eq!(sum["stars"], 2, "att säga ett ord ger märken, inte stjärnor");
+    assert_eq!(sum["words_spoken"], json!(["nan"]));
 
     let (s, path) = call(&app, Method::GET, "/api/v1/content/fa-IR/path", None, None).await;
     assert_eq!(s, StatusCode::OK);

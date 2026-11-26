@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useApp } from '../lib/app-context';
 import type { ChildSummary, Letter, Word } from '../lib/api';
-import { lessonExercises, reviewExercises, type Exercise, type Pools } from '../lib/exercises';
+import { lessonExercises, readingForm, reviewExercises, type Exercise, type Pools } from '../lib/exercises';
+import { playUrl } from '../lib/audio';
+import { recordingSupported, useLocalRecorder } from '../lib/voice';
 import { currentUnitIndex, dueItems, knownUpTo, unitProgress, type UnitPlan } from '../lib/path';
 import { letterForm, localDate, toPersianDigits } from '../lib/persian';
 import { pishiStage } from '../lib/pishi';
@@ -24,6 +26,7 @@ export function PracticePage({ seed = Date.now() }: { seed?: number }) {
   const [summary, reload] = useSummary();
   const [exercises, setExercises] = useState<Exercise[] | null>(null);
   const [startStars, setStartStars] = useState(0);
+  const [levels, setLevels] = useState<Map<string, number>>(new Map());
 
   const mode: Mode | null = useMemo(() => {
     if (!plans) return null;
@@ -46,7 +49,7 @@ export function PracticePage({ seed = Date.now() }: { seed?: number }) {
     const young = activeChild.age_band === '6-9';
     const pools: Pools = {
       alphabet, words: words.words, known: knownUpTo(plans, reach), hasAudio,
-      optionCount: young ? 3 : 4, spelling: !young,
+      optionCount: young ? 3 : 4, spelling: !young, speaking: recordingSupported(),
     };
     if (mode.kind === 'lesson') {
       setExercises(lessonExercises(mode.unit.items, pools, seed));
@@ -56,6 +59,7 @@ export function PracticePage({ seed = Date.now() }: { seed?: number }) {
       setExercises(reviewExercises(due, pools, seed));
     }
     setStartStars(summary.stars);
+    setLevels(new Map(summary.memory.map((m) => [m.item_id, m.level])));
   }, [exercises, plans, mode, summary, alphabet, words, activeChild, recordings, seed]);
 
   const back = mode?.kind === 'lesson' ? `/path/${mode.unit.id}` : '/';
@@ -82,6 +86,7 @@ export function PracticePage({ seed = Date.now() }: { seed?: number }) {
   }
 
   return (
+    <LevelContext.Provider value={levels}>
     <Session
       key={exercises.map((e) => e.item).join()}
       exercises={exercises}
@@ -92,7 +97,16 @@ export function PracticePage({ seed = Date.now() }: { seed?: number }) {
       reload={reload}
       plans={plans!}
     />
+    </LevelContext.Provider>
   );
+}
+
+/** Lådan för varje sak när passet började (styr om vokaltecken visas). */
+const LevelContext = createContext<Map<string, number>>(new Map());
+
+function useReading() {
+  const levels = useContext(LevelContext);
+  return (w: Word) => readingForm(w, levels.get(`word:${w.id}`) ?? 0);
 }
 
 interface Result { right: number; total: number }
@@ -113,6 +127,11 @@ function Session({ exercises, mode, title, back, startStars, reload, plans }: {
   const answer = (correct: boolean) => {
     if (answered !== null) return;
     setAnswered(correct);
+    // Att säga ett ord är barnets egen bedömning: det sparas som "sagt", inte som rätt/fel.
+    if (exercise.kind === 'word_say') {
+      if (correct) void record('word_spoken', exercise.item, 100);
+      return;
+    }
     void record('recall', exercise.item, correct ? 100 : 0);
     setResult((r) => ({ right: r.right + (correct ? 1 : 0), total: r.total + 1 }));
     // Det barnet svarade fel på kommer tillbaka en gång i slutet av passet.
@@ -132,7 +151,7 @@ function Session({ exercises, mode, title, back, startStars, reload, plans }: {
   };
 
   if (finished) {
-    return <Finished summary={finished === 'loading' ? null : finished} result={result} startStars={startStars} mode={mode} plans={plans} back={back} title={title} childId={activeChild?.id} />;
+    return <Finished words={uniqueWords(queue)} summary={finished === 'loading' ? null : finished} result={result} startStars={startStars} mode={mode} plans={plans} back={back} title={title} childId={activeChild?.id} />;
   }
 
   return (
@@ -144,7 +163,7 @@ function Session({ exercises, mode, title, back, startStars, reload, plans }: {
       <ExerciseView key={pos} exercise={exercise} answered={answered} onAnswer={answer} />
       <div className="practice-feedback" aria-live="polite">
         {answered === true && <span className="success"><span className="confetti" aria-hidden="true">🎉</span><Label k="well_done" /></span>}
-        {answered === false && <span className="oops"><Label k="try_again" /></span>}
+        {answered === false && exercise.kind !== 'word_say' && <span className="oops"><Label k="try_again" /></span>}
       </div>
       {answered !== null && (
         <button className="btn primary big" onClick={() => void next()} autoFocus>
@@ -155,8 +174,14 @@ function Session({ exercises, mode, title, back, startStars, reload, plans }: {
   );
 }
 
-function Finished({ summary, result, startStars, mode, plans, back, title, childId }: {
-  summary: ChildSummary | null; result: Result; startStars: number; mode: Mode; plans: UnitPlan[]; back: string; title: ReactNode; childId?: string;
+function uniqueWords(list: Exercise[]): Word[] {
+  const out = new Map<string, Word>();
+  for (const e of list) if ('word' in e) out.set(e.word.id, e.word);
+  return [...out.values()];
+}
+
+function Finished({ words, summary, result, startStars, mode, plans, back, title, childId }: {
+  words: Word[]; summary: ChildSummary | null; result: Result; startStars: number; mode: Mode; plans: UnitPlan[]; back: string; title: ReactNode; childId?: string;
 }) {
   const { tr } = useApp();
   const [outfit] = useOutfit(childId, summary?.stars ?? startStars);
@@ -182,6 +207,7 @@ function Finished({ summary, result, startStars, mode, plans, back, title, child
           🎉 {tr(`Lektion ${unlocked.index + 1} är öppen: ${unlocked.letters.map((l) => l.char).join(' ')}`, `Lesson ${unlocked.index + 1} is open: ${unlocked.letters.map((l) => l.char).join(' ')}`)}
         </p>
       )}
+      {words.length > 0 && <FamilyTask words={words.slice(0, 3)} />}
       <p className="sv muted center-text">
         {tr("Pishi frågar om det här igen om några dagar, precis innan du hinner glömma.", "Pishi will ask about these again in a few days, just before you would forget.")}
       </p>
@@ -193,24 +219,116 @@ function Finished({ summary, result, startStars, mode, plans, back, title, child
   );
 }
 
+/** Familjeuppdrag: säg orden för någon hemma (social inlärning). */
+function FamilyTask({ words }: { words: Word[] }) {
+  const { record, tr } = useApp();
+  const [done, setDone] = useState(false);
+  const confirm = () => {
+    setDone(true);
+    for (const w of words) void record('word_spoken', `word:${w.id}`, 100);
+  };
+  return (
+    <section className="family-task" aria-label={tr("Familjeuppdrag", "Family task")}>
+      <span className="tape" aria-hidden="true" />
+      <p className="sv"><strong>👪 {tr("Familjeuppdrag", "Family task")}</strong></p>
+      <p className="sv">{tr("Säg de här orden för någon hemma i dag, och fråga hur de säger dem:", "Say these words to someone at home today, and ask how they say them:")}</p>
+      <p className="family-words" style={{ fontFamily: FONT_FAMILY }}>{words.map((w) => `${w.emoji} ${w.word}`).join('   ')}</p>
+      {done
+        ? <p className="sv success">✓ {tr("Bra! Pishi är stolt.", "Great! Pishi is proud.")}</p>
+        : <button className="btn" onClick={confirm}><span className="sv">{tr("Vi har gjort det!", "We did it!")}</span></button>}
+    </section>
+  );
+}
+
 function ExerciseView({ exercise, answered, onAnswer }: { exercise: Exercise; answered: boolean | null; onAnswer: (correct: boolean) => void }) {
+  if (exercise.kind === 'word_say') return <SayView exercise={exercise} answered={answered} onAnswer={onAnswer} />;
   if (exercise.kind === 'word_spell') return <SpellView exercise={exercise} answered={answered} onAnswer={onAnswer} />;
   return <ChoiceView exercise={exercise} answered={answered} onAnswer={onAnswer} />;
 }
 
-type ChoiceExercise = Exclude<Exercise, { kind: 'word_spell' }>;
+type ChoiceExercise = Exclude<Exercise, { kind: 'word_spell' | 'word_say' }>;
 
 function usePlayItem() {
   const { play } = useApp();
-  return (ex: Exercise) => {
-    if ('word' in ex) return play(ex.item, ex.word.word, ex.word.audio);
-    return play(ex.item, ex.letter.char, ex.letter.audio);
+  return (ex: Exercise, slow = false) => {
+    if ('word' in ex) return play(ex.item, ex.word.word, ex.word.audio, { slow });
+    return play(ex.item, ex.letter.char, ex.letter.audio, { slow });
   };
+}
+
+/** Lyssna-knapp med sköldpadda för långsam uppspelning. */
+function ListenButtons({ onPlay, small = false }: { onPlay: (slow: boolean) => void; small?: boolean }) {
+  const { tr } = useApp();
+  return (
+    <div className="listen-buttons">
+      <button className={`prompt-listen${small ? ' small' : ''}`} onClick={() => onPlay(false)} aria-label={tr("Lyssna", "Listen")}>
+        <span aria-hidden="true">🔊</span>
+      </button>
+      <button className="prompt-slow" onClick={() => onPlay(true)} aria-label={tr("Lyssna långsamt", "Listen slowly")}>
+        <span aria-hidden="true">🐢</span>
+      </button>
+    </div>
+  );
+}
+
+/** Säg och jämför: hör förebilden, spela in dig själv, lyssna på båda och bedöm själv. */
+function SayView({ exercise, answered, onAnswer }: { exercise: Extract<Exercise, { kind: 'word_say' }>; answered: boolean | null; onAnswer: (correct: boolean) => void }) {
+  const { helpLanguage, tr } = useApp();
+  const playItem = usePlayItem();
+  const reading = useReading();
+  const mic = useLocalRecorder(4);
+  const played = useRef(false);
+  useEffect(() => {
+    if (!played.current) {
+      played.current = true;
+      void playItem(exercise);
+    }
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (mic.state === 'done' && mic.url) void playUrl(mic.url);
+  }, [mic.state, mic.url]);
+
+  return (
+    <section className="exercise" aria-label={tr("Övning", "Exercise")}>
+      <Label k="say_it" className="question" />
+      <div className="prompt-picture">
+        <span className="prompt-emoji" aria-hidden="true">{exercise.word.emoji}</span>
+        <span className="prompt-word small" style={{ fontFamily: FONT_FAMILY }}>{reading(exercise.word)}</span>
+        <span className="help" dir="ltr">{exercise.word.translit} · {exercise.word.meaning[helpLanguage]}</span>
+      </div>
+      <ListenButtons small onPlay={(slow) => void playItem(exercise, slow)} />
+      {mic.state === 'recording' ? (
+        <button className="btn danger big mic recording" onClick={mic.stop}><span className="sv">⏹ {tr("Klar", "Done")}</span></button>
+      ) : (
+        <button className="btn big mic" onClick={() => void mic.start()} disabled={answered !== null}>
+          <span className="sv">🎙️ {mic.state === 'done' ? tr("Säg det igen", "Say it again") : tr("Säg det!", "Say it!")}</span>
+        </button>
+      )}
+      {mic.state === 'denied' && <p className="sv notice">{tr("Mikrofonen gick inte att använda. Säg ordet högt ändå!", "The microphone could not be used. Say the word out loud anyway!")}</p>}
+      {mic.state === 'done' && mic.url && answered === null && (
+        <>
+          <div className="row">
+            <button className="btn small" onClick={() => void playItem(exercise)}><span className="sv">▶ {tr("Förebilden", "The model")}</span></button>
+            <button className="btn small" onClick={() => void playUrl(mic.url!)}><span className="sv">▶ {tr("Jag", "Me")}</span></button>
+          </div>
+          <p className="sv center-text">{tr("Lät det likadant?", "Did it sound the same?")}</p>
+          <div className="row">
+            <button className="btn primary" onClick={() => onAnswer(true)}><span className="sv">👍 {tr("Ja!", "Yes!")}</span></button>
+          </div>
+        </>
+      )}
+      {(mic.state === 'denied') && answered === null && (
+        <button className="btn primary" onClick={() => onAnswer(true)}><span className="sv">👍 {tr("Jag sa det", "I said it")}</span></button>
+      )}
+      <p className="sv muted center-text small-print">{tr("Din röst sparas bara på den här enheten.", "Your voice stays on this device only.")}</p>
+    </section>
+  );
 }
 
 function ChoiceView({ exercise, answered, onAnswer }: { exercise: ChoiceExercise; answered: boolean | null; onAnswer: (correct: boolean) => void }) {
   const { helpLanguage, tr } = useApp();
   const playItem = usePlayItem();
+  const reading = useReading();
   const [chosen, setChosen] = useState<string | null>(null);
   const listen = exercise.kind === 'word_listen' || exercise.kind === 'letter_listen';
   const played = useRef(false);
@@ -238,14 +356,14 @@ function ChoiceView({ exercise, answered, onAnswer }: { exercise: ChoiceExercise
   return (
     <section className="exercise" aria-label={tr("Övning", "Exercise")}>
       <Label k={questionKey(exercise)} className="question" />
-      <Prompt exercise={exercise} onPlay={() => void playItem(exercise)} />
+      <Prompt exercise={exercise} onPlay={(slow) => void playItem(exercise, slow)} />
       <div className={`options options-${exercise.options.length} ${optionStyle(exercise)}`}>
         {exercise.kind.startsWith('word')
           ? (exercise.options as Word[]).map((w) => (
             <button key={w.id} className={`option ${stateOf(w.id)}`} onClick={() => choose(w.id)} disabled={answered !== null}
               aria-label={exercise.kind === 'word_pick' ? w.word : `${w.emoji} ${w.meaning[helpLanguage]}`}>
               {exercise.kind === 'word_pick'
-                ? <span className="option-word" style={{ fontFamily: FONT_FAMILY }}>{w.word}</span>
+                ? <span className="option-word" style={{ fontFamily: FONT_FAMILY }}>{reading(w)}</span>
                 : <><span className="option-emoji" aria-hidden="true">{w.emoji}</span><span className="help" dir="ltr">{w.meaning[helpLanguage]}</span></>}
             </button>
           ))
@@ -278,18 +396,15 @@ function optionStyle(ex: ChoiceExercise): string {
   return ex.kind.startsWith('word') ? 'options-pictures' : 'options-letters';
 }
 
-function Prompt({ exercise, onPlay }: { exercise: ChoiceExercise; onPlay: () => void }) {
+function Prompt({ exercise, onPlay }: { exercise: ChoiceExercise; onPlay: (slow: boolean) => void }) {
   const { helpLanguage, tr } = useApp();
+  const reading = useReading();
   switch (exercise.kind) {
     case 'word_listen':
     case 'letter_listen':
-      return (
-        <button className="prompt-listen" onClick={onPlay} aria-label={tr("Lyssna igen", "Listen again")}>
-          <span aria-hidden="true">🔊</span>
-        </button>
-      );
+      return <ListenButtons onPlay={onPlay} />;
     case 'word_read':
-      return <div className="prompt-word" style={{ fontFamily: FONT_FAMILY }}>{exercise.word.word}</div>;
+      return <div className="prompt-word" style={{ fontFamily: FONT_FAMILY }}>{reading(exercise.word)}</div>;
     case 'word_pick':
       return (
         <div className="prompt-picture">
@@ -345,7 +460,7 @@ function SpellView({ exercise, answered, onAnswer }: { exercise: Extract<Exercis
     <section className="exercise" aria-label={tr("Övning", "Exercise")}>
       <Label k="spell_word" className="question" />
       <div className="prompt-picture">
-        <button className="prompt-listen small" onClick={() => void playItem(exercise)} aria-label={tr("Lyssna", "Listen")}><span aria-hidden="true">🔊</span></button>
+        <ListenButtons small onPlay={(slow) => void playItem(exercise, slow)} />
         <span className="prompt-emoji" aria-hidden="true">{exercise.word.emoji}</span>
         <span className="help" dir="ltr">{exercise.word.meaning[helpLanguage]}</span>
       </div>

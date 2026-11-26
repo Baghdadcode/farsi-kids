@@ -73,3 +73,25 @@ describe('minnesövningar', () => {
     expect(review.find((e) => e.item === 'letter:be')!.kind).toMatch(/letter_form|letter_find/);
   });
 });
+
+describe('tala och vokaltecken', () => {
+  it('lektionen slutar med att barnet säger de nya orden, om det finns mikrofon', () => {
+    const items = plans[1].items;
+    const without = lessonExercises(items, pools(), 42);
+    expect(without.some((e) => e.kind === 'word_say')).toBe(false);
+    const withMic = lessonExercises(items, pools({ speaking: true }), 42);
+    const say = withMic.filter((e) => e.kind === 'word_say').map((e) => e.item).sort();
+    expect(say).toEqual(plans[1].words.map((w) => `word:${w.id}`).sort());
+    expect(makeExercise('word_say', 'word:nan', pools({ speaking: true, hasAudio: () => false }), rng(1))).toBeNull();
+  });
+
+  it('visar vokaltecken tills ordet lästs rätt på två dagar', async () => {
+    const { readingForm } = await import('./exercises');
+    const salam = words.find((w) => w.id === 'salam')!;
+    expect(readingForm(salam, 0)).toBe('سَلام');
+    expect(readingForm(salam, 1)).toBe('سَلام');
+    expect(readingForm(salam, 2)).toBe('سلام');
+    const baba = words.find((w) => w.id === 'baba')!;
+    expect(readingForm(baba, 0)).toBe('بابا');
+  });
+});

@@ -46,13 +46,21 @@ export function availableVoices(): SpeechSynthesisVoice[] {
 
 let current: HTMLAudioElement | null = null;
 
-export async function playUrl(url: string): Promise<void> {
+/** Spelar upp en ljudfil. `rate` < 1 = långsammare (tonhöjden behålls i moderna webbläsare). */
+export async function playUrl(url: string, rate = 1): Promise<void> {
   current?.pause();
   current = new Audio(url);
+  if (rate !== 1) {
+    current.playbackRate = rate;
+    (current as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
+  }
   await current.play();
 }
 
-export function speak(text: string, voiceName: string): void {
+/** Uppspelningshastighet för "långsamt" (sköldpaddan). */
+export const SLOW_RATE = 0.65;
+
+export function speak(text: string, voiceName: string, rate = 0.8): void {
   const synth = window.speechSynthesis;
   const voice = synth.getVoices().find((v) => v.name === voiceName);
   if (!voice || !voice.localService) return;
@@ -60,6 +68,6 @@ export function speak(text: string, voiceName: string): void {
   const u = new SpeechSynthesisUtterance(text);
   u.voice = voice;
   u.lang = voice.lang;
-  u.rate = 0.8;
+  u.rate = rate;
   synth.speak(u);
 }

@@ -14,7 +14,7 @@ use uuid::Uuid;
 pub const AGE_BANDS: [&str; 3] = ["6-9", "10-15", "adult"];
 /// Kontoinnehavarens egen profil (13 år eller äldre).
 pub const ADULT: &str = "adult";
-pub const EVENT_KINDS: [&str; 6] = ["letter_traced", "word_heard", "word_built", "sentence_built", "story_read", "recall"];
+pub const EVENT_KINDS: [&str; 7] = ["letter_traced", "word_heard", "word_built", "sentence_built", "story_read", "recall", "word_spoken"];
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
 pub struct Child {
@@ -165,7 +165,8 @@ pub async fn delete(State(state): State<AppState>, auth: AuthParent, Path(id): P
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct ProgressEventRequest {
     /// `letter_traced`, `word_heard`, `word_built`, `sentence_built`, `story_read` eller
-    /// `recall` (ett svar i en minnesövning: `score` 100 = rätt, 0 = fel).
+    /// `recall` (ett svar i en minnesövning: `score` 100 = rätt, 0 = fel) eller
+    /// `word_spoken` (barnet sa ordet högt; rösten sparas inte).
     pub kind: String,
     /// T.ex. `letter:alef` eller `word:maman`.
     pub item_id: String,
@@ -197,6 +198,9 @@ pub async fn record_event(State(state): State<AppState>, auth: AuthParent, Path(
     if req.kind == "recall" && !(req.item_id.starts_with("letter:") || req.item_id.starts_with("word:")) {
         return Err(ApiError::bad_request("recall gäller bara bokstäver och ord"));
     }
+    if req.kind == "word_spoken" && !req.item_id.starts_with("word:") {
+        return Err(ApiError::bad_request("word_spoken gäller bara ord"));
+    }
     let today = Utc::now().date_naive();
     if req.local_date < today - Duration::days(1) || req.local_date > today + Duration::days(1) {
         return Err(ApiError::bad_request("local_date måste vara dagens datum"));
@@ -224,6 +228,8 @@ pub struct ChildSummary {
     /// Ord-id:n som lyssnats på.
     pub words_heard: Vec<String>,
     pub words_built: Vec<String>,
+    /// Ord som barnet sagt högt (säg och jämför, eller till någon hemma).
+    pub words_spoken: Vec<String>,
     pub total_events: i64,
     /// Antal övningar per dag de senaste 14 dagarna (äldst först).
     pub last_14_days: Vec<DayActivity>,
@@ -272,12 +278,14 @@ pub async fn summary(State(state): State<AppState>, auth: AuthParent, Path(id): 
     }
     let words_heard = strip("word_heard", "word:");
     let words_built = strip("word_built", "word:");
+    let words_spoken = strip("word_spoken", "word:");
 
     let streak = streak::compute(days.iter().map(|(d, _)| *d), today);
     let stats = rewards::Stats {
         distinct_letters_traced: letters_traced.len() as u32,
         distinct_words_heard: words_heard.len() as u32,
         distinct_words_built: words_built.len() as u32,
+        distinct_words_spoken: words_spoken.len() as u32,
         longest_streak: streak.longest,
         remembered: memory.iter().filter(|m| m.is_remembered()).count() as u32,
         mastered: memory.iter().filter(|m| m.is_mastered()).count() as u32,
@@ -299,6 +307,7 @@ pub async fn summary(State(state): State<AppState>, auth: AuthParent, Path(id): 
         letters_traced,
         words_heard,
         words_built,
+        words_spoken,
         last_14_days,
         due_today: memory.iter().filter(|m| m.is_due(today)).count() as u32,
         mastered: stats.mastered,

@@ -601,3 +601,15 @@ h1.label .fa { font-size: 2.2rem; }
   .unit-sticker.current, .option.right, .option.wrong, .build-tile.shake { animation: none; }
 }
 .practice-done > .topbar, .practice.center > .topbar, .sticker-page.center > .topbar { align-self: stretch; width: 100%; }
+
+/* Hörsel och tal */
+.listen-buttons { display: flex; align-items: flex-end; gap: 12px; }
+.prompt-slow { width: 56px; height: 56px; border-radius: 50%; border: 3px solid var(--outline); background: var(--surface); font-size: 1.7rem; box-shadow: 0 4px 0 var(--outline); }
+.prompt-slow:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--outline); }
+.btn.mic { min-width: 220px; }
+.btn.mic.recording { animation: unit-glow 1s ease-in-out infinite; outline: 4px solid var(--coral); outline-offset: 3px; }
+.small-print { font-size: 0.85rem; }
+.family-task { position: relative; width: 100%; padding: 18px 16px 14px; border-radius: 20px; background: var(--surface); border: 3px dashed var(--outline); display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; rotate: -1deg; }
+.family-words { margin: 0; font-size: 1.8rem; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .btn.mic.recording { animation: none; } }
+.listen-buttons { margin-bottom: 6px; }

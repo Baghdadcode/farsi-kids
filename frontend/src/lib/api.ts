@@ -28,6 +28,8 @@ export interface Word {
   id: string;
   category: string;
   word: string;
+  /** Ordet med vokaltecken för nybörjare (samma bokstäver). */
+  vowelled?: string;
   translit: string;
   meaning: Translations;
   emoji: string;
@@ -129,6 +131,7 @@ export interface ChildSummary {
   letters_traced: string[];
   words_heard: string[];
   words_built: string[];
+  words_spoken: string[];
   total_events: number;
   last_14_days: { date: string; count: number }[];
   memory: MemoryItem[];
@@ -145,7 +148,7 @@ export interface Recording {
   mime_type: string;
   created_at: string;
 }
-export type EventKind = 'letter_traced' | 'word_heard' | 'word_built' | 'sentence_built' | 'story_read' | 'recall';
+export type EventKind = 'letter_traced' | 'word_heard' | 'word_built' | 'sentence_built' | 'story_read' | 'recall' | 'word_spoken';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {

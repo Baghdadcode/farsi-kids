@@ -17,6 +17,8 @@ export type Exercise =
   | { kind: 'word_pick'; item: string; word: Word; options: Word[] }
   /** Hör ordet och se bilden → tryck på bokstäverna i rätt ordning. */
   | { kind: 'word_spell'; item: string; word: Word; tiles: string[] }
+  /** Hör ordet, säg det själv och jämför (rösten stannar på enheten). */
+  | { kind: 'word_say'; item: string; word: Word }
   /** Hör bokstavens ljud → välj bokstaven (bara när det finns ljud). */
   | { kind: 'letter_listen'; item: string; letter: Letter; options: Letter[] }
   /** Se ett ord med bilden → vilken av bokstäverna finns i ordet? */
@@ -38,6 +40,13 @@ export interface Pools {
   optionCount: number;
   /** Stavning bara för de äldre (10–15 och vuxna). */
   spelling: boolean;
+  /** Säg och jämför: kräver mikrofon i webbläsaren. */
+  speaking?: boolean;
+}
+
+/** Hur ordet visas: med vokaltecken tills barnet läst det rätt på två olika dagar (låda 2). */
+export function readingForm(word: Word, level: number): string {
+  return level < 2 && word.vowelled ? word.vowelled : word.word;
 }
 
 /** Enkel deterministisk slump (samma frö ger samma övningar, bra för tester). */
@@ -100,6 +109,8 @@ export function makeExercise(kind: ExerciseKind, item: string, pools: Pools, ran
         return { kind, item, word, options: pickOptions(word, pools.known.words, pools.words, n, wordKey, (w) => w.word !== word.word, rand) };
       case 'word_spell':
         return spellable(word) ? { kind, item, word, tiles: shuffled(splitLetters(word.word), rand) } : null;
+      case 'word_say':
+        return pools.speaking && pools.hasAudio(item) ? { kind, item, word } : null;
       default:
         return null;
     }
@@ -170,7 +181,9 @@ export function lessonExercises(items: string[], pools: Pools, seed: number): Ex
     if (first) easy.push(first);
     if (second) hard.push(second);
   }
-  return spreadOut([...shuffled(easy, rand), ...shuffled(hard, rand)]);
+  // Till sist säger barnet de nya orden högt (om det finns förebild och mikrofon).
+  const say = items.map((item) => (item.startsWith('word:') ? makeExercise('word_say', item, pools, rand) : null)).filter((e): e is Exercise => Boolean(e));
+  return spreadOut([...shuffled(easy, rand), ...shuffled(hard, rand), ...say]);
 }
 
 /** Dagens repetition: en övning per sak, svårare ju bättre barnet kan den. */
