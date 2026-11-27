@@ -53,9 +53,11 @@ function UnitSticker({ plan, progress, current }: { plan: UnitPlan; progress: Un
       <span className="tape" aria-hidden="true" />
       <span className="unit-num" aria-hidden="true">{toPersianDigits(plan.index + 1)}</span>
       <span className="unit-letters" style={{ fontFamily: FONT_FAMILY }} aria-hidden="true">{letters}</span>
-      <span className="unit-meta" aria-hidden="true">
-        {plan.emoji} {progress.state === 'locked' ? '🔒' : progress.state === 'mastered' ? '💎' : progress.state === 'done' ? '✓' : `${toPersianDigits(progress.remembered)}/${toPersianDigits(progress.total)}`}
-      </span>
+      {progress.state !== 'locked' && (
+        <span className="unit-meta" aria-hidden="true">
+          {progress.state === 'mastered' ? '✓✓' : progress.state === 'done' ? '✓' : `${toPersianDigits(progress.remembered)}/${toPersianDigits(progress.total)}`}
+        </span>
+      )}
     </>
   );
   const cls = `unit-sticker ${COLORS[plan.index % COLORS.length]} state-${progress.state}${current ? ' current' : ''}`;
@@ -88,7 +90,7 @@ export function UnitPage() {
   const level = new Map((summary?.memory ?? []).map((m) => [m.item_id, m.level]));
   const mark = (item: string) => {
     const l = level.get(item) ?? 0;
-    return l >= 3 ? '💎' : l >= 1 ? '✓' : null;
+    return l >= 3 ? '✓✓' : l >= 1 ? '✓' : null;
   };
 
   return (
