@@ -83,15 +83,12 @@ describe('startsidan', () => {
     await waitFor(() => expect(screen.getByTestId('pishi-growth')).toHaveAttribute('data-stage', '3'));
   });
 
-  it('visar ordbygge bara för 10–15', async () => {
-    fakeBackend();
-    const { unmount } = renderApp(<HomePage />);
-    await screen.findByRole('link', { name: /حروف الفبا/ });
-    expect(screen.queryByRole('link', { name: /کلمه‌سازی/ })).not.toBeInTheDocument();
-    unmount();
+  it('visar inte ordlistan och ordbygget (de ingår i lektionerna)', async () => {
     fakeBackend({ children: [child('10-15')] });
     renderApp(<HomePage />);
-    expect(await screen.findByRole('link', { name: /کلمه‌سازی/ })).toBeInTheDocument();
+    await screen.findByRole('link', { name: /حروف الفبا/ });
+    expect(screen.queryByRole('link', { name: /کلمه‌سازی/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Ord från hemmet/ })).not.toBeInTheDocument();
   });
 });
 
