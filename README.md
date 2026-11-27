@@ -46,6 +46,18 @@ Det finns ännu inga inspelningar från modersmålstalare i `content/`. Ljud kom
 
 Ett ord räknas som "hört" i framstegen först när det faktiskt spelats upp.
 
+### Taligenkänning ("säg ordet")
+
+Lektionerna slutar med att barnet säger de nya orden. En taligenkänning (Whisper, `onnx-community/whisper-base`, cirka 80 MB) körs **på enheten** i webbläsaren och avgör direkt om ordet var rätt. Barnets röst lämnar aldrig enheten, och modellen serveras av appen själv (`/models`, `/ort`), så webbläsaren hämtar inget från andra webbplatser.
+
+Docker-bygget hämtar modellen automatiskt (`npm run speech-model`). Utan Docker:
+
+```bash
+cd frontend && npm run speech-model   # SPEECH_MODEL=onnx-community/whisper-tiny för en mindre modell
+```
+
+Saknas modellen fungerar appen ändå, men ett sagt ord räknas då bara som "sagt" utan rätt eller fel. Första gången laddas modellen medan barnet gör de andra övningarna; sedan ligger den i webbläsarens cache.
+
 ## Tester
 
 ```bash

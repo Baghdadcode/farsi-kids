@@ -613,5 +613,5 @@ h1.label .fa { font-size: 2.2rem; }
 .family-words { margin: 0; font-size: 1.8rem; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { .btn.mic.recording { animation: none; } }
 .listen-buttons { margin-bottom: 6px; }
-.checking { font-size: 2rem; margin: 0; letter-spacing: 4px; }
+.checking { font-size: 1.2rem; margin: 0; text-align: center; }
 .btn.mic { min-width: 120px; font-size: 2rem; }

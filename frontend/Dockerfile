@@ -5,6 +5,8 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 COPY content/ /src/content/
+# Taligenkänningen (Whisper) serveras av appen själv; hämtas här, checkas inte in.
+RUN npm run speech-model
 RUN npm run build
 
 FROM nginx:1.27-alpine AS runtime

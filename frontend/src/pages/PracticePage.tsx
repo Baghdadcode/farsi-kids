@@ -5,6 +5,7 @@ import type { ChildSummary, Letter, Word } from '../lib/api';
 import { lessonExercises, readingForm, reviewExercises, type Exercise, type Pools } from '../lib/exercises';
 import { recordingSupported, useLocalRecorder } from '../lib/voice';
 import { checkSpoken } from '../lib/speech-check';
+import { modelState, onModelState, preloadSpeechModel, type ModelState } from '../lib/speech-model';
 import { currentUnitIndex, dueItems, knownUpTo, unitProgress, type UnitPlan } from '../lib/path';
 import { letterForm, localDate, toPersianDigits } from '../lib/persian';
 import { pishiStage } from '../lib/pishi';
@@ -61,6 +62,11 @@ export function PracticePage({ seed = Date.now() }: { seed?: number }) {
     setStartStars(summary.stars);
     setLevels(new Map(summary.memory.map((m) => [m.item_id, m.level])));
   }, [exercises, plans, mode, summary, alphabet, words, activeChild, recordings, seed]);
+
+  // Taligenkänningen laddas i bakgrunden medan barnet gör de andra övningarna.
+  useEffect(() => {
+    if (exercises?.some((e) => e.kind === 'word_say')) preloadSpeechModel();
+  }, [exercises]);
 
   const back = mode?.kind === 'lesson' ? `/path/${mode.unit.id}` : '/';
   const title = mode?.kind === 'lesson'
@@ -271,6 +277,12 @@ function ListenButtons({ onPlay, small = false }: { onPlay: (slow: boolean) => v
   );
 }
 
+function useModelState(): ModelState {
+  const [s, setS] = useState(modelState());
+  useEffect(() => onModelState(setS), []);
+  return s;
+}
+
 /**
  * Säg ordet: barnet ser bilden och det skrivna ordet (inget ljud, ingen översättning),
  * säger ordet och får direkt veta om det var rätt. Inspelningen stannar på enheten.
@@ -281,6 +293,7 @@ function SayView({ exercise, answered, onAnswer }: { exercise: Extract<Exercise,
   const mic = useLocalRecorder(4);
   const [checking, setChecking] = useState(false);
   const checked = useRef<Blob | null>(null);
+  const model = useModelState();
 
   useEffect(() => {
     if (mic.state !== 'done' || !mic.blob || checked.current === mic.blob || answered !== null) return;
@@ -307,7 +320,13 @@ function SayView({ exercise, answered, onAnswer }: { exercise: Extract<Exercise,
           <span aria-hidden="true">🎙️</span>
         </button>
       )}
-      {checking && <p className="checking" aria-live="polite">…</p>}
+      {checking && (
+        <p className="checking sv" aria-live="polite">
+          {model.status === 'loading'
+            ? tr(`Pishi lär sig lyssna … ${model.progress} %`, `Pishi is learning to listen … ${model.progress}%`)
+            : '…'}
+        </p>
+      )}
       {mic.state === 'denied' && answered === null && (
         <>
           <p className="sv notice">{tr("Mikrofonen gick inte att använda. Säg ordet högt ändå!", "The microphone could not be used. Say the word out loud anyway!")}</p>
