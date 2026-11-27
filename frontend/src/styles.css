@@ -588,6 +588,9 @@ h1.label .fa { font-size: 2.2rem; }
 .option.wrong .help { color: #fff; }
 .option.dim { opacity: 0.45; }
 .option-emoji { font-size: 2.8rem; line-height: 1.1; }
+.option-meaning { font-size: 1.2rem; font-weight: 700; }
+.prompt-meaning { font-size: 1.6rem; font-weight: 800; padding: 6px 18px; }
+.icon { width: 1.4em; height: 1.4em; vertical-align: middle; }
 .option-word { font-size: 2.2rem; font-weight: 800; }
 .option-letter { font-size: 3rem; font-weight: 800; line-height: 1.2; }
 .practice-feedback { min-height: 56px; display: flex; justify-content: center; align-items: center; }

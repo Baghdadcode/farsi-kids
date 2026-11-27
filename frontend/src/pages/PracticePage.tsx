@@ -210,7 +210,7 @@ function Finished({ words, summary, result, startStars, mode, plans, back, title
       {summary && <p className="center-text"><Stars n={summary.stars} /></p>}
       {unlocked && (
         <p className="notice sv center-text">
-          🎉 {tr(`Lektion ${unlocked.index + 1} är öppen: ${unlocked.letters.map((l) => l.char).join(' ')}`, `Lesson ${unlocked.index + 1} is open: ${unlocked.letters.map((l) => l.char).join(' ')}`)}
+          {tr(`Lektion ${unlocked.index + 1} är öppen: ${unlocked.letters.map((l) => l.char).join(' ')}`, `Lesson ${unlocked.index + 1} is open: ${unlocked.letters.map((l) => l.char).join(' ')}`)}
         </p>
       )}
       {words.length > 0 && <FamilyTask words={words.slice(0, 3)} />}
@@ -236,9 +236,9 @@ function FamilyTask({ words }: { words: Word[] }) {
   return (
     <section className="family-task" aria-label={tr("Familjeuppdrag", "Family task")}>
       <span className="tape" aria-hidden="true" />
-      <p className="sv"><strong>👪 {tr("Familjeuppdrag", "Family task")}</strong></p>
+      <p className="sv"><strong>{tr("Familjeuppdrag", "Family task")}</strong></p>
       <p className="sv">{tr("Säg de här orden för någon hemma i dag, och fråga hur de säger dem:", "Say these words to someone at home today, and ask how they say them:")}</p>
-      <p className="family-words" style={{ fontFamily: FONT_FAMILY }}>{words.map((w) => `${w.emoji} ${w.word}`).join('   ')}</p>
+      <p className="family-words" style={{ fontFamily: FONT_FAMILY }}>{words.map((w) => w.word).join('   ')}</p>
       {done
         ? <p className="sv success">✓ {tr("Bra! Pishi är stolt.", "Great! Pishi is proud.")}</p>
         : <button className="btn" onClick={confirm}><span className="sv">{tr("Vi har gjort det!", "We did it!")}</span></button>}
@@ -268,10 +268,10 @@ function ListenButtons({ onPlay, small = false }: { onPlay: (slow: boolean) => v
   return (
     <div className="listen-buttons">
       <button className={`prompt-listen${small ? ' small' : ''}`} onClick={() => onPlay(false)} aria-label={tr("Lyssna", "Listen")}>
-        <span aria-hidden="true">🔊</span>
+        <SpeakerIcon />
       </button>
       <button className="prompt-slow" onClick={() => onPlay(true)} aria-label={tr("Lyssna långsamt", "Listen slowly")}>
-        <span aria-hidden="true">🐢</span>
+        <SlowIcon />
       </button>
     </div>
   );
@@ -310,14 +310,13 @@ function SayView({ exercise, answered, onAnswer }: { exercise: Extract<Exercise,
     <section className="exercise" aria-label={tr("Övning", "Exercise")}>
       <Label k="say_it" className="question" />
       <div className="prompt-picture">
-        <span className="prompt-emoji" aria-hidden="true">{exercise.word.emoji}</span>
         <span className="prompt-word" style={{ fontFamily: FONT_FAMILY }}>{reading(exercise.word)}</span>
       </div>
       {mic.state === 'recording' ? (
-        <button className="btn danger big mic recording" onClick={mic.stop} aria-label={tr("Klar", "Done")}><span aria-hidden="true">⏹</span></button>
+        <button className="btn danger big mic recording" onClick={mic.stop} aria-label={tr("Klar", "Done")}><StopIcon /></button>
       ) : (
         <button className="btn big mic" onClick={() => void mic.start()} disabled={answered !== null || checking} aria-label={tr("Spela in", "Record")}>
-          <span aria-hidden="true">🎙️</span>
+          <MicIcon />
         </button>
       )}
       {checking && (
@@ -330,7 +329,7 @@ function SayView({ exercise, answered, onAnswer }: { exercise: Extract<Exercise,
       {mic.state === 'denied' && answered === null && (
         <>
           <p className="sv notice">{tr("Mikrofonen gick inte att använda. Säg ordet högt ändå!", "The microphone could not be used. Say the word out loud anyway!")}</p>
-          <button className="btn primary" onClick={() => onAnswer(true)}><span className="sv">👍 {tr("Jag sa det", "I said it")}</span></button>
+          <button className="btn primary" onClick={() => onAnswer(true)}><span className="sv">{tr("Jag sa det", "I said it")}</span></button>
         </>
       )}
     </section>
@@ -373,10 +372,10 @@ function ChoiceView({ exercise, answered, onAnswer }: { exercise: ChoiceExercise
         {exercise.kind.startsWith('word')
           ? (exercise.options as Word[]).map((w) => (
             <button key={w.id} className={`option ${stateOf(w.id)}`} onClick={() => choose(w.id)} disabled={answered !== null}
-              aria-label={exercise.kind === 'word_pick' ? w.word : `${w.emoji} ${w.meaning[helpLanguage]}`}>
+              aria-label={exercise.kind === 'word_pick' ? w.word : w.meaning[helpLanguage]}>
               {exercise.kind === 'word_pick'
                 ? <span className="option-word" style={{ fontFamily: FONT_FAMILY }}>{reading(w)}</span>
-                : <><span className="option-emoji" aria-hidden="true">{w.emoji}</span><span className="help" dir="ltr">{w.meaning[helpLanguage]}</span></>}
+                : <span className="option-meaning" dir="ltr">{w.meaning[helpLanguage]}</span>}
             </button>
           ))
           : (exercise.options as Letter[]).map((l) => (
@@ -396,7 +395,7 @@ function targetId(ex: ChoiceExercise): string {
 function questionKey(ex: Exercise): string {
   switch (ex.kind) {
     case 'word_listen':
-    case 'word_read': return 'which_picture';
+    case 'word_read': return 'what_means';
     case 'word_pick': return 'which_word';
     case 'word_spell': return 'spell_word';
     default: return 'which_letter';
@@ -420,15 +419,13 @@ function Prompt({ exercise, onPlay }: { exercise: ChoiceExercise; onPlay: (slow:
     case 'word_pick':
       return (
         <div className="prompt-picture">
-          <span className="prompt-emoji" aria-hidden="true">{exercise.word.emoji}</span>
-          <span className="help" dir="ltr">{exercise.word.meaning[helpLanguage]}</span>
+          <span className="prompt-meaning" dir="ltr">{exercise.word.meaning[helpLanguage]}</span>
         </div>
       );
     case 'letter_find':
       return (
         <div className="prompt-picture">
-          <span className="prompt-emoji" aria-hidden="true">{exercise.letter.example.emoji}</span>
-          <span className="prompt-word small" style={{ fontFamily: FONT_FAMILY }}>{exercise.letter.example.word}</span>
+          <span className="prompt-word" style={{ fontFamily: FONT_FAMILY }}>{exercise.letter.example.word}</span>
           <span className="help" dir="ltr">{tr("Vilken bokstav finns i ordet?", "Which letter is in the word?")}</span>
         </div>
       );
@@ -473,8 +470,7 @@ function SpellView({ exercise, answered, onAnswer }: { exercise: Extract<Exercis
       <Label k="spell_word" className="question" />
       <div className="prompt-picture">
         <ListenButtons small onPlay={(slow) => void playItem(exercise, slow)} />
-        <span className="prompt-emoji" aria-hidden="true">{exercise.word.emoji}</span>
-        <span className="help" dir="ltr">{exercise.word.meaning[helpLanguage]}</span>
+        <span className="prompt-meaning" dir="ltr">{exercise.word.meaning[helpLanguage]}</span>
       </div>
       <div className="build-answer" style={{ fontFamily: FONT_FAMILY }} aria-live="polite">{used.map((i) => exercise.tiles[i]).join('')}</div>
       <div className="build-tiles">
@@ -487,4 +483,23 @@ function SpellView({ exercise, answered, onAnswer }: { exercise: Extract<Exercis
       </div>
     </section>
   );
+}
+
+/* Enkla ikoner (inga emojier i övningarna). */
+const iconProps = { width: 40, height: 40, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+
+function SpeakerIcon() {
+  return <svg {...iconProps}><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" /><path d="M16 9a4 4 0 0 1 0 6" /><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11" /></svg>;
+}
+
+function SlowIcon() {
+  return <svg {...iconProps} width={26} height={26}><path d="M3 17h13a4 4 0 0 0 4-4v-1" /><path d="M5 17a6 6 0 0 1 12 0" /><circle cx="20" cy="9" r="1.6" /><path d="M7 17v2M14 17v2" /></svg>;
+}
+
+function MicIcon() {
+  return <svg {...iconProps} width={34} height={34}><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" /><path d="M5 11a7 7 0 0 0 14 0" /><path d="M12 18v3" /></svg>;
+}
+
+function StopIcon() {
+  return <svg {...iconProps} width={30} height={30}><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" /></svg>;
 }

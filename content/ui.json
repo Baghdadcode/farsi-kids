@@ -31,6 +31,7 @@
     "lesson": { "fa": "درس", "sv": "Lektion", "en": "Lesson" },
     "start_lesson": { "fa": "شروع کن", "sv": "Börja lektionen", "en": "Start the lesson" },
     "which_picture": { "fa": "کدام عکس؟", "sv": "Vilken bild är det?", "en": "Which picture is it?" },
+    "what_means": { "fa": "یعنی چه؟", "sv": "Vad betyder ordet?", "en": "What does the word mean?" },
     "which_word": { "fa": "کدام کلمه؟", "sv": "Vilket ord är det?", "en": "Which word is it?" },
     "which_letter": { "fa": "کدام حرف؟", "sv": "Vilken bokstav är det?", "en": "Which letter is it?" },
     "spell_word": { "fa": "کلمه را بساز", "sv": "Bygg ordet", "en": "Build the word" },
