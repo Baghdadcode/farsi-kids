@@ -19,6 +19,7 @@ export type RecorderState = 'idle' | 'recording' | 'done' | 'denied';
 export function useLocalRecorder(maxSeconds = 4) {
   const [state, setState] = useState<RecorderState>('idle');
   const [url, setUrl] = useState<string | null>(null);
+  const [blob, setBlob] = useState<Blob | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const timer = useRef<number | undefined>(undefined);
 
@@ -39,7 +40,9 @@ export function useLocalRecorder(maxSeconds = 4) {
       rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       rec.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
-        setUrl(URL.createObjectURL(new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' })));
+        const b = new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' });
+        setBlob(b);
+        setUrl(URL.createObjectURL(b));
         setState('done');
       };
       recorder.current = rec;
@@ -56,5 +59,5 @@ export function useLocalRecorder(maxSeconds = 4) {
     if (recorder.current?.state === 'recording') recorder.current.stop();
   }, []);
 
-  return { state, url, start, stop };
+  return { state, url, blob, start, stop };
 }

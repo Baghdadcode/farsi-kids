@@ -6,13 +6,13 @@ import { HELP_LANGUAGES } from '../lib/language';
 import type { HelpLanguage } from '../lib/api';
 
 /** Persisk text stort, hjälpspråk litet under (för barn som ännu inte läser). */
-export function Label({ k, as: Tag = 'span', className }: { k: string; as?: 'span' | 'h1' | 'h2' | 'div'; className?: string }) {
+export function Label({ k, as: Tag = 'span', className, faOnly = false }: { k: string; as?: 'span' | 'h1' | 'h2' | 'div'; className?: string; faOnly?: boolean }) {
   const { t } = useApp();
   const s = t(k);
   return (
     <Tag className={`label ${className ?? ''}`}>
       <span className="fa">{s.fa}</span>
-      {s.help && <span className="help" dir="ltr">{s.help}</span>}
+      {s.help && !faOnly && <span className="help" dir="ltr">{s.help}</span>}
     </Tag>
   );
 }

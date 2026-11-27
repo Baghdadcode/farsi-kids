@@ -136,7 +136,7 @@ export function LetterPage({ evaluate }: { evaluate?: Evaluator }) {
           <div className={`pishi-says ${result.passed ? 'success' : ''}`}>
             <PishiHead mood={result.passed ? 'cheer' : 'happy'} stage={stage} outfit={outfit} size={72} />
             <div className="bubble">
-              {result.passed ? <Label k="well_done" /> : <Label k="try_again" />}
+              {result.passed ? <Label k="well_done" faOnly /> : <Label k="try_again" faOnly />}
             </div>
           </div>
         )}

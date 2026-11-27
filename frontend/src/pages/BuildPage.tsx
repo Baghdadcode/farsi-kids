@@ -79,8 +79,8 @@ export function SentenceBuilder({ seed }: { seed: number }) {
           </button>
         ))}
       </div>
-      {status === 'correct' && <div className="success"><span aria-hidden="true">🎉</span><Label k="well_done" /></div>}
-      {status === 'wrong' && <Label k="try_again" className="muted" />}
+      {status === 'correct' && <div className="success"><Label k="well_done" faOnly /></div>}
+      {status === 'wrong' && <Label k="try_again" className="muted" faOnly />}
       <div className="row">
         <button className="btn" onClick={reset}>🧽 <Label k="clear" /></button>
         <button className="btn primary" onClick={() => { setIndex((i) => i + 1); reset(); }}><Label k="next" /> ←</button>
@@ -148,8 +148,8 @@ function WordBuilder({ seed }: { seed: number }) {
           </button>
         ))}
       </div>
-      {status === 'correct' && <div className="success"><span aria-hidden="true">🎉</span><Label k="well_done" /></div>}
-      {status === 'wrong' && <Label k="try_again" className="muted" />}
+      {status === 'correct' && <div className="success"><Label k="well_done" faOnly /></div>}
+      {status === 'wrong' && <Label k="try_again" className="muted" faOnly />}
       <div className="row">
         <button className="btn" onClick={reset}>🧽 <Label k="clear" /></button>
         <button className="btn primary" onClick={nextWord}><Label k="next" /> ←</button>

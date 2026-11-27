@@ -3,8 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { useApp } from '../lib/app-context';
 import type { ChildSummary, Letter, Word } from '../lib/api';
 import { lessonExercises, readingForm, reviewExercises, type Exercise, type Pools } from '../lib/exercises';
-import { playUrl } from '../lib/audio';
 import { recordingSupported, useLocalRecorder } from '../lib/voice';
+import { checkSpoken } from '../lib/speech-check';
 import { currentUnitIndex, dueItems, knownUpTo, unitProgress, type UnitPlan } from '../lib/path';
 import { letterForm, localDate, toPersianDigits } from '../lib/persian';
 import { pishiStage } from '../lib/pishi';
@@ -127,12 +127,12 @@ function Session({ exercises, mode, title, back, startStars, reload, plans }: {
   const answer = (correct: boolean) => {
     if (answered !== null) return;
     setAnswered(correct);
-    // Att säga ett ord är barnets egen bedömning: det sparas som "sagt", inte som rätt/fel.
+    // Ett sagt ord sparas som "sagt" (inte i minneslådorna); ett fel uttal kommer tillbaka på slutet.
     if (exercise.kind === 'word_say') {
       if (correct) void record('word_spoken', exercise.item, 100);
-      return;
+    } else {
+      void record('recall', exercise.item, correct ? 100 : 0);
     }
-    void record('recall', exercise.item, correct ? 100 : 0);
     setResult((r) => ({ right: r.right + (correct ? 1 : 0), total: r.total + 1 }));
     // Det barnet svarade fel på kommer tillbaka en gång i slutet av passet.
     if (!correct && !retried.has(pos)) {
@@ -162,8 +162,8 @@ function Session({ exercises, mode, title, back, startStars, reload, plans }: {
       </div>
       <ExerciseView key={pos} exercise={exercise} answered={answered} onAnswer={answer} />
       <div className="practice-feedback" aria-live="polite">
-        {answered === true && <span className="success"><span className="confetti" aria-hidden="true">🎉</span><Label k="well_done" /></span>}
-        {answered === false && exercise.kind !== 'word_say' && <span className="oops"><Label k="try_again" /></span>}
+        {answered === true && <span className="success"><Label k="well_done" faOnly /></span>}
+        {answered === false && <span className="oops"><Label k="try_again" faOnly /></span>}
       </div>
       {answered !== null && (
         <button className="btn primary big" onClick={() => void next()} autoFocus>
@@ -271,56 +271,49 @@ function ListenButtons({ onPlay, small = false }: { onPlay: (slow: boolean) => v
   );
 }
 
-/** Säg och jämför: hör förebilden, spela in dig själv, lyssna på båda och bedöm själv. */
+/**
+ * Säg ordet: barnet ser bilden och det skrivna ordet (inget ljud, ingen översättning),
+ * säger ordet och får direkt veta om det var rätt. Inspelningen stannar på enheten.
+ */
 function SayView({ exercise, answered, onAnswer }: { exercise: Extract<Exercise, { kind: 'word_say' }>; answered: boolean | null; onAnswer: (correct: boolean) => void }) {
-  const { helpLanguage, tr } = useApp();
-  const playItem = usePlayItem();
+  const { tr } = useApp();
   const reading = useReading();
   const mic = useLocalRecorder(4);
-  const played = useRef(false);
+  const [checking, setChecking] = useState(false);
+  const checked = useRef<Blob | null>(null);
+
   useEffect(() => {
-    if (!played.current) {
-      played.current = true;
-      void playItem(exercise);
-    }
-  }); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (mic.state === 'done' && mic.url) void playUrl(mic.url);
-  }, [mic.state, mic.url]);
+    if (mic.state !== 'done' || !mic.blob || checked.current === mic.blob || answered !== null) return;
+    checked.current = mic.blob;
+    setChecking(true);
+    void checkSpoken(mic.blob, exercise.word).then((verdict) => {
+      setChecking(false);
+      // Utan igenkänning på enheten räknas ordet som sagt (inget rätt/fel).
+      onAnswer(verdict !== 'wrong');
+    });
+  }, [mic.state, mic.blob, exercise.word, answered, onAnswer]);
 
   return (
     <section className="exercise" aria-label={tr("Övning", "Exercise")}>
       <Label k="say_it" className="question" />
       <div className="prompt-picture">
         <span className="prompt-emoji" aria-hidden="true">{exercise.word.emoji}</span>
-        <span className="prompt-word small" style={{ fontFamily: FONT_FAMILY }}>{reading(exercise.word)}</span>
-        <span className="help" dir="ltr">{exercise.word.translit} · {exercise.word.meaning[helpLanguage]}</span>
+        <span className="prompt-word" style={{ fontFamily: FONT_FAMILY }}>{reading(exercise.word)}</span>
       </div>
-      <ListenButtons small onPlay={(slow) => void playItem(exercise, slow)} />
       {mic.state === 'recording' ? (
-        <button className="btn danger big mic recording" onClick={mic.stop}><span className="sv">⏹ {tr("Klar", "Done")}</span></button>
+        <button className="btn danger big mic recording" onClick={mic.stop} aria-label={tr("Klar", "Done")}><span aria-hidden="true">⏹</span></button>
       ) : (
-        <button className="btn big mic" onClick={() => void mic.start()} disabled={answered !== null}>
-          <span className="sv">🎙️ {mic.state === 'done' ? tr("Säg det igen", "Say it again") : tr("Säg det!", "Say it!")}</span>
+        <button className="btn big mic" onClick={() => void mic.start()} disabled={answered !== null || checking} aria-label={tr("Spela in", "Record")}>
+          <span aria-hidden="true">🎙️</span>
         </button>
       )}
-      {mic.state === 'denied' && <p className="sv notice">{tr("Mikrofonen gick inte att använda. Säg ordet högt ändå!", "The microphone could not be used. Say the word out loud anyway!")}</p>}
-      {mic.state === 'done' && mic.url && answered === null && (
+      {checking && <p className="checking" aria-live="polite">…</p>}
+      {mic.state === 'denied' && answered === null && (
         <>
-          <div className="row">
-            <button className="btn small" onClick={() => void playItem(exercise)}><span className="sv">▶ {tr("Förebilden", "The model")}</span></button>
-            <button className="btn small" onClick={() => void playUrl(mic.url!)}><span className="sv">▶ {tr("Jag", "Me")}</span></button>
-          </div>
-          <p className="sv center-text">{tr("Lät det likadant?", "Did it sound the same?")}</p>
-          <div className="row">
-            <button className="btn primary" onClick={() => onAnswer(true)}><span className="sv">👍 {tr("Ja!", "Yes!")}</span></button>
-          </div>
+          <p className="sv notice">{tr("Mikrofonen gick inte att använda. Säg ordet högt ändå!", "The microphone could not be used. Say the word out loud anyway!")}</p>
+          <button className="btn primary" onClick={() => onAnswer(true)}><span className="sv">👍 {tr("Jag sa det", "I said it")}</span></button>
         </>
       )}
-      {(mic.state === 'denied') && answered === null && (
-        <button className="btn primary" onClick={() => onAnswer(true)}><span className="sv">👍 {tr("Jag sa det", "I said it")}</span></button>
-      )}
-      <p className="sv muted center-text small-print">{tr("Din röst sparas bara på den här enheten.", "Your voice stays on this device only.")}</p>
     </section>
   );
 }
