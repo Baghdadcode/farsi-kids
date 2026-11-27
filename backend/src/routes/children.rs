@@ -14,7 +14,10 @@ use uuid::Uuid;
 pub const AGE_BANDS: [&str; 3] = ["6-9", "10-15", "adult"];
 /// Kontoinnehavarens egen profil (13 år eller äldre).
 pub const ADULT: &str = "adult";
-pub const EVENT_KINDS: [&str; 7] = ["letter_traced", "word_heard", "word_built", "sentence_built", "story_read", "recall", "word_spoken"];
+pub const EVENT_KINDS: [&str; 9] = ["letter_traced", "word_heard", "word_built", "sentence_built", "story_read", "recall", "word_spoken", "lesson_done", "test_done"];
+
+/// Andel rätt (procent) som krävs på ett sluttest: 18 av 20.
+pub const TEST_PASS_SCORE: i16 = 90;
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
 pub struct Child {
@@ -166,7 +169,9 @@ pub async fn delete(State(state): State<AppState>, auth: AuthParent, Path(id): P
 pub struct ProgressEventRequest {
     /// `letter_traced`, `word_heard`, `word_built`, `sentence_built`, `story_read` eller
     /// `recall` (ett svar i en minnesövning: `score` 100 = rätt, 0 = fel) eller
-    /// `word_spoken` (barnet sa ordet högt; rösten sparas inte).
+    /// `word_spoken` (barnet sa ordet högt; rösten sparas inte),
+    /// `lesson_done` (en lektion på bokstavsvägen, `lesson:<stopp>:<n>`) eller
+    /// `test_done` (ett sluttest, `test:<stopp>`, `score` = procent rätt).
     pub kind: String,
     /// T.ex. `letter:alef` eller `word:maman`.
     pub item_id: String,
@@ -195,8 +200,14 @@ pub async fn record_event(State(state): State<AppState>, auth: AuthParent, Path(
     if req.kind == "recall" && !matches!(req.score, Some(0) | Some(100)) {
         return Err(ApiError::bad_request("recall kräver score 0 (fel) eller 100 (rätt)"));
     }
-    if req.kind == "recall" && !(req.item_id.starts_with("letter:") || req.item_id.starts_with("word:")) {
-        return Err(ApiError::bad_request("recall gäller bara bokstäver och ord"));
+    if req.kind == "recall" && !["letter:", "word:", "mark:"].iter().any(|p| req.item_id.starts_with(p)) {
+        return Err(ApiError::bad_request("recall gäller bara bokstäver, ord och vokaltecken"));
+    }
+    if req.kind == "lesson_done" && !req.item_id.starts_with("lesson:") {
+        return Err(ApiError::bad_request("lesson_done gäller bara lektioner"));
+    }
+    if req.kind == "test_done" && (!req.item_id.starts_with("test:") || req.score.is_none()) {
+        return Err(ApiError::bad_request("test_done kräver ett test och score"));
     }
     if req.kind == "word_spoken" && !req.item_id.starts_with("word:") {
         return Err(ApiError::bad_request("word_spoken gäller bara ord"));
@@ -239,6 +250,20 @@ pub struct ChildSummary {
     pub due_today: u32,
     /// Antal saker som sitter (låda 3 eller högre).
     pub mastered: u32,
+    /// Klara lektioner på bokstavsvägen (`alef:1`, `zebar:2`).
+    pub lessons_done: Vec<String>,
+    /// Bästa resultat på varje sluttest som barnet gjort.
+    pub tests: Vec<TestResult>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct TestResult {
+    /// Stoppet på vägen (bokstavs- eller vokaltecken-id).
+    pub stop: String,
+    /// Bästa resultat i procent.
+    pub best: i16,
+    /// Klarat (minst 18 av 20), och klistermärket är barnets.
+    pub passed: bool,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -279,6 +304,17 @@ pub async fn summary(State(state): State<AppState>, auth: AuthParent, Path(id): 
     let words_heard = strip("word_heard", "word:");
     let words_built = strip("word_built", "word:");
     let words_spoken = strip("word_spoken", "word:");
+    let lessons_done = strip("lesson_done", "lesson:");
+    let best: Vec<(String, Option<i16>)> = sqlx::query_as(
+        "SELECT item_id, max(score) FROM progress_events WHERE child_id = $1 AND kind = 'test_done' GROUP BY item_id ORDER BY item_id")
+        .bind(id).fetch_all(&state.pool).await?;
+    let tests: Vec<TestResult> = best
+        .into_iter()
+        .filter_map(|(item, score)| {
+            let best = score.unwrap_or(0);
+            item.strip_prefix("test:").map(|stop| TestResult { stop: stop.to_string(), best, passed: best >= TEST_PASS_SCORE })
+        })
+        .collect();
 
     let streak = streak::compute(days.iter().map(|(d, _)| *d), today);
     let stats = rewards::Stats {
@@ -289,6 +325,7 @@ pub async fn summary(State(state): State<AppState>, auth: AuthParent, Path(id): 
         longest_streak: streak.longest,
         remembered: memory.iter().filter(|m| m.is_remembered()).count() as u32,
         mastered: memory.iter().filter(|m| m.is_mastered()).count() as u32,
+        stickers: tests.iter().filter(|t| t.passed).count() as u32,
     };
     let per_day: BTreeMap<NaiveDate, i64> = days.iter().cloned().collect();
     let last_14_days = (0..14)
@@ -312,6 +349,8 @@ pub async fn summary(State(state): State<AppState>, auth: AuthParent, Path(id): 
         due_today: memory.iter().filter(|m| m.is_due(today)).count() as u32,
         mastered: stats.mastered,
         memory,
+        lessons_done,
+        tests,
     }))
 }
 

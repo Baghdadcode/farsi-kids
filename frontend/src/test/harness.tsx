@@ -39,6 +39,8 @@ export function summary(over: Partial<ChildSummary> = {}): ChildSummary {
     memory: [],
     due_today: 0,
     mastered: 0,
+    lessons_done: [],
+    tests: [],
     ...over,
   };
 }

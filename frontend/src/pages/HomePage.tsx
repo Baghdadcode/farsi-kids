@@ -157,6 +157,11 @@ function ChildHome() {
       </section>
 
       <nav className="learn-row" aria-label={tr("Lär dig", "Learn")}>
+        <StickerLink to="/road" className="sticker-card big wide c-purple" aria-label={tr("Bokstavsvägen", "Letter road")}>
+          <span className="tape" aria-hidden="true" />
+          <svg className="sticker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 21c0-5 12-4 12-9S8 8 8 3" strokeDasharray="2.5 2.5" /><circle cx="8" cy="3" r="1.6" fill="currentColor" /><circle cx="18" cy="12" r="1.6" fill="currentColor" /><circle cx="6" cy="21" r="1.6" fill="currentColor" /></svg>
+          <Label k="road" />
+        </StickerLink>
         <StickerLink to="/path" className="sticker-card big c-teal" aria-label={tr("Mitt album", "My album")}>
           <span className="tape" aria-hidden="true" />
           <svg className="sticker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18" /><rect x="11" y="7" width="6" height="5" rx="1" transform="rotate(-6 14 9.5)" /><path d="M11 16h6" /></svg>

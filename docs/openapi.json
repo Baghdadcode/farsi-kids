@@ -1477,7 +1477,9 @@
           "last_14_days",
           "memory",
           "due_today",
-          "mastered"
+          "mastered",
+          "lessons_done",
+          "tests"
         ],
         "properties": {
           "child": {
@@ -1495,6 +1497,13 @@
               "$ref": "#/components/schemas/DayActivity"
             },
             "description": "Antal övningar per dag de senaste 14 dagarna (äldst först)."
+          },
+          "lessons_done": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Klara lektioner på bokstavsvägen (`alef:1`, `zebar:2`)."
           },
           "letters_traced": {
             "type": "array",
@@ -1529,6 +1538,13 @@
           },
           "streak": {
             "$ref": "#/components/schemas/Streak"
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TestResult"
+            },
+            "description": "Bästa resultat på varje sluttest som barnet gjort."
           },
           "total_events": {
             "type": "integer",
@@ -2063,7 +2079,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`letter_traced`, `word_heard`, `word_built`, `sentence_built`, `story_read` eller\n`recall` (ett svar i en minnesövning: `score` 100 = rätt, 0 = fel) eller\n`word_spoken` (barnet sa ordet högt; rösten sparas inte)."
+            "description": "`letter_traced`, `word_heard`, `word_built`, `sentence_built`, `story_read` eller\n`recall` (ett svar i en minnesövning: `score` 100 = rätt, 0 = fel) eller\n`word_spoken` (barnet sa ordet högt; rösten sparas inte),\n`lesson_done` (en lektion på bokstavsvägen, `lesson:<stopp>:<n>`) eller\n`test_done` (ett sluttest, `test:<stopp>`, `score` = procent rätt)."
           },
           "local_date": {
             "type": "string",
@@ -2455,6 +2471,29 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "TestResult": {
+        "type": "object",
+        "required": [
+          "stop",
+          "best",
+          "passed"
+        ],
+        "properties": {
+          "best": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Bästa resultat i procent."
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "Klarat (minst 18 av 20), och klistermärket är barnets."
+          },
+          "stop": {
+            "type": "string",
+            "description": "Stoppet på vägen (bokstavs- eller vokaltecken-id)."
           }
         }
       },

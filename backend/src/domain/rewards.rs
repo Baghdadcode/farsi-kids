@@ -15,6 +15,8 @@ pub struct Stats {
     pub remembered: u32,
     /// Saker som sitter: rätt på minst tre olika dagar med ökande mellanrum.
     pub mastered: u32,
+    /// Klistermärken från klarade sluttest på bokstavsvägen.
+    pub stickers: u32,
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema, PartialEq, Eq)]
@@ -49,6 +51,8 @@ const DEFS: &[Def] = &[
     Def { id: "remember_10", emoji: "🧠", label_sv: "10 saker i minnet", label_en: "10 things remembered", target: 10, metric: |s| s.remembered },
     Def { id: "mastered_5", emoji: "💎", label_sv: "5 saker sitter", label_en: "5 things mastered", target: 5, metric: |s| s.mastered },
     Def { id: "mastered_25", emoji: "👑", label_sv: "25 saker sitter", label_en: "25 things mastered", target: 25, metric: |s| s.mastered },
+    Def { id: "sticker_1", emoji: "🏅", label_sv: "Första klistermärket", label_en: "First sticker", target: 1, metric: |s| s.stickers },
+    Def { id: "sticker_all", emoji: "📒", label_sv: "Hela albumet", label_en: "The whole album", target: 35, metric: |s| s.stickers },
     Def { id: "streak_3", emoji: "🔥", label_sv: "3 dagar i rad", label_en: "3-day streak", target: 3, metric: |s| s.longest_streak },
     Def { id: "streak_7", emoji: "🌈", label_sv: "7 dagar i rad", label_en: "7-day streak", target: 7, metric: |s| s.longest_streak },
 ];
@@ -72,9 +76,10 @@ pub fn evaluate(stats: &Stats) -> Vec<Reward> {
 
 /// Stjärnor räknar vad barnet faktiskt kan, inte vad det tryckt på:
 /// en per spårad bokstav och byggt ord (eget arbete), en per sak barnet svarat rätt
-/// på i en minnesövning och en till när saken sitter. Att bara lyssna ger inga stjärnor.
+/// på i en minnesövning och en till när saken sitter, och fem per klarat sluttest.
+/// Att bara lyssna ger inga stjärnor.
 pub fn stars(stats: &Stats) -> u32 {
-    stats.distinct_letters_traced + stats.distinct_words_built + stats.remembered + stats.mastered
+    stats.distinct_letters_traced + stats.distinct_words_built + stats.remembered + stats.mastered + 5 * stats.stickers
 }
 
 #[cfg(test)]
@@ -103,6 +108,8 @@ mod tests {
         let s = Stats { remembered: 12, mastered: 5, ..Default::default() };
         assert_eq!(stars(&s), 17);
         assert_eq!(earned(&s), vec!["remember_10", "mastered_5"]);
+        let s = Stats { stickers: 2, ..Default::default() };
+        assert_eq!(stars(&s), 10, "fem stjärnor per klistermärke");
     }
 
     #[test]

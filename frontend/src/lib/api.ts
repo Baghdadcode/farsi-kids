@@ -137,7 +137,12 @@ export interface ChildSummary {
   memory: MemoryItem[];
   due_today: number;
   mastered: number;
+  /** Klara lektioner på bokstavsvägen (`alef:1`). */
+  lessons_done: string[];
+  /** Bästa resultat på varje sluttest. */
+  tests: TestResult[];
 }
+export interface TestResult { stop: string; best: number; passed: boolean }
 export interface Recording {
   id: string;
   language_code: string;
@@ -148,7 +153,7 @@ export interface Recording {
   mime_type: string;
   created_at: string;
 }
-export type EventKind = 'letter_traced' | 'word_heard' | 'word_built' | 'sentence_built' | 'story_read' | 'recall' | 'word_spoken';
+export type EventKind = 'letter_traced' | 'word_heard' | 'word_built' | 'sentence_built' | 'story_read' | 'recall' | 'word_spoken' | 'lesson_done' | 'test_done';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {

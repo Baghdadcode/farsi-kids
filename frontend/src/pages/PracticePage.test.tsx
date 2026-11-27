@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeBackend, renderApp, stubMedia, summary } from '../test/harness';
 import { PracticePage } from './PracticePage';
-import { PathPage, UnitPage } from './PathPage';
+import { PathPage } from './PathPage';
+import { RoadPage, StopPage } from './RoadPage';
 import { HomePage } from './HomePage';
 import { localDate } from '../lib/persian';
 import type { MemoryItem } from '../lib/api';
@@ -30,75 +31,70 @@ async function playThrough() {
     const group = await screen.findByRole('region', { name: 'Övning' });
     const options = within(group).getAllByRole('button').filter((b) => b.classList.contains('option'));
     await user.click(options[0]);
+    // Ljudalternativ: första trycket spelar, andra väljer.
+    if (!screen.queryByRole('button', { name: /Nästa/ })) await user.click(options[0]);
     await user.click(await screen.findByRole('button', { name: /Nästa/ }));
   }
   throw new Error('passet tog aldrig slut');
 }
 
-describe('klisterboken', () => {
-  it('visar första sidan med tomma platser och resten låsta', async () => {
+const events = (calls: { method: string; path: string; body: unknown }[]) =>
+  calls.filter((c) => c.method === 'POST' && c.path.endsWith('/events')).map((c) => c.body as { kind: string; item_id: string; score: number });
+
+describe('bokstavsvägen', () => {
+  it('har ett stopp per bokstav och tre vokalstopp efter mim, och bara det första är öppet', async () => {
     fakeBackend();
-    renderApp(<PathPage />, { route: '/path', path: '/path' });
-    expect(await screen.findByRole('link', { name: /Sida 1: ا ب د م\. 0 av 6/ })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: /Sida 2: ن ر س\. Låst/ })).toBeInTheDocument();
-    expect(within(screen.getByRole('navigation', { name: 'Sidor' })).getAllByRole('link')).toHaveLength(10);
-    expect(screen.getByRole('link', { name: 'be: inte än' })).toHaveAttribute('href', '/letters/be');
-    expect(screen.getByRole('link', { name: /Börja lektionen/ })).toHaveAttribute('href', '/practice/u1');
+    renderApp(<RoadPage />, { route: '/road', path: '/road' });
+    expect(await screen.findByRole('link', { name: /Stopp 1: alef\. Öppen/ })).toHaveAttribute('href', '/road/alef');
+    expect(screen.getByRole('img', { name: /Stopp 2: be\. Låst/ })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Stopp 5: zebar\. Låst/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Stopp' })).getAllByRole('img').length + 1).toBe(35);
   });
 
-  it('rätt svar sätter fast klistermärken, och en full sida öppnar nästa', async () => {
-    const later = '2999-01-01';
-    const memory = ['letter:alef', 'letter:be', 'letter:dal', 'letter:mim', 'word:baba', 'word:ab'].map((i) => mem(i, 1, later));
-    memory[0] = mem('letter:alef', 3, later);
-    fakeBackend({ summary: summary({ memory }) });
-    renderApp(<PathPage />, { route: '/path', path: '/path' });
-    // Sida 1 är full, så barnet hamnar på sida 2.
-    expect(await screen.findByRole('link', { name: /Sida 2: ن ر س\. 0 av/ })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: /Sida 1: .*Full/ })).toBeInTheDocument();
+  it('ett klarat sluttest ger klistermärket och öppnar nästa stopp', async () => {
+    fakeBackend({ summary: summary({ tests: [{ stop: 'alef', best: 90, passed: true }] }) });
+    renderApp(<RoadPage />, { route: '/road', path: '/road' });
+    expect(await screen.findByRole('link', { name: /Stopp 1: alef\. Klistermärket är ditt/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Stopp 2: be\. Öppen/ })).toBeInTheDocument();
   });
 
-  it('klistermärken som ska repeteras har bleknat', async () => {
-    const later = '2999-01-01';
-    const memory = [mem('letter:alef', 3, later), mem('letter:be', 2, yesterday()), mem('letter:dal', 1, later)];
-    fakeBackend({ summary: summary({ memory }) });
-    renderApp(<UnitPage />, { route: '/path/u1', path: '/path/:id' });
-    expect(await screen.findByRole('link', { name: 'alef: sitter riktigt bra' })).toHaveClass('gold');
-    expect(screen.getByRole('link', { name: 'be: bleknat, öva igen' })).toHaveClass('faded');
-    expect(screen.getByRole('link', { name: 'dâl: sitter' })).toHaveClass('stuck');
-    expect(screen.getByRole('link', { name: /Blekta klistermärken/ })).toHaveAttribute('href', '/review');
+  it('ett stopp öppnar lektionerna i tur och ordning och testet sist', async () => {
+    fakeBackend({ summary: summary({ lessons_done: ['alef:1'] }) });
+    renderApp(<StopPage />, { route: '/road/alef', path: '/road/:stopId' });
+    expect(await screen.findByRole('link', { name: 'Lektion 1: klar' })).toHaveAttribute('href', '/road/alef/lesson/1');
+    expect(screen.getByRole('link', { name: 'Lektion 2' })).toHaveAttribute('href', '/road/alef/lesson/2');
+    expect(screen.getByLabelText('Lektion 3: låst')).toBeInTheDocument();
+    expect(screen.getByText(/Öppnas när alla lektioner är klara/)).toBeInTheDocument();
   });
 
-  it('en låst sida visar orden men går inte att börja', async () => {
-    fakeBackend();
-    renderApp(<UnitPage />, { route: '/path/u2', path: '/path/:id' });
-    expect(await screen.findByText('مامان')).toBeInTheDocument();
-    expect(screen.getByText('نان')).toBeInTheDocument();
-    expect(screen.getByText(/öppnas när sidan före är full/)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Börja lektionen/ })).not.toBeInTheDocument();
+  it('när alla lektioner är klara går sluttestet att börja', async () => {
+    fakeBackend({ summary: summary({ lessons_done: ['alef:1', 'alef:2', 'alef:3'], tests: [{ stop: 'alef', best: 75, passed: false }] }) });
+    renderApp(<StopPage />, { route: '/road/alef', path: '/road/:stopId' });
+    expect(await screen.findByRole('link', { name: 'Börja testet' })).toHaveAttribute('href', '/road/alef/test');
+    expect(screen.getByText(/Bästa: 15 av 20/)).toBeInTheDocument();
   });
 });
 
-describe('lektion', () => {
-  it('sparar varje svar som recall (100 rätt, 0 fel) och tar om fel svar på slutet', async () => {
+describe('lektion på vägen', () => {
+  it('har 7 frågor om bokstaven, tar om fel svar och sparar lektionen som klar', async () => {
     const backend = fakeBackend();
     stubMedia();
-    renderApp(<PracticePage seed={11} />, { route: '/practice/u1', path: '/practice/:unitId' });
+    renderApp(<PracticePage seed={11} />, { route: '/road/alef/lesson/1', path: '/road/:stopId/lesson/:n' });
     await playThrough();
-    const events = recalls(backend.calls);
-    expect(events.every((e) => e.kind === 'recall' && (e.score === 0 || e.score === 100))).toBe(true);
-    const items = new Set(events.map((e) => e.item_id));
-    expect(items).toEqual(new Set(['letter:alef', 'letter:be', 'letter:dal', 'letter:mim', 'word:baba', 'word:ab']));
-    // 6 saker × 2 övningar, plus en omtagning per fel svar (högst en per övning).
-    const wrong = events.filter((e) => e.score === 0).length;
-    expect(events.length).toBeGreaterThanOrEqual(12);
-    expect(events.length).toBeLessThanOrEqual(12 + wrong);
-    expect(screen.getByText(/rätt av/)).toBeInTheDocument();
+    const all = events(backend.calls);
+    const answers = all.filter((e) => e.kind === 'recall');
+    expect(new Set(answers.map((e) => e.item_id))).toEqual(new Set(['letter:alef']));
+    const wrong = answers.filter((e) => e.score === 0).length;
+    expect(answers.length).toBeGreaterThanOrEqual(7);
+    expect(answers.length).toBeLessThanOrEqual(7 + wrong);
+    expect(all.filter((e) => e.kind === 'lesson_done').map((e) => e.item_id)).toEqual(['lesson:alef:1']);
+    expect(screen.getByRole('link', { name: 'Lektion 2' })).toHaveAttribute('href', '/road/alef/lesson/2');
   });
 
   it('markerar rätt svar grönt och ett fel svar rött', async () => {
     fakeBackend();
     stubMedia();
-    renderApp(<PracticePage seed={3} />, { route: '/practice/u1', path: '/practice/:unitId' });
+    renderApp(<PracticePage seed={3} />, { route: '/road/alef/lesson/1', path: '/road/:stopId/lesson/:n' });
     const group = await screen.findByRole('region', { name: 'Övning' });
     const options = within(group).getAllByRole('button').filter((b) => b.classList.contains('option'));
     await userEvent.click(options[0]);
@@ -107,29 +103,72 @@ describe('lektion', () => {
     if (right[0] !== options[0]) expect(options[0]).toHaveClass('wrong');
     for (const o of options) expect(o).toBeDisabled();
   });
+
+  it('vokalstoppet frågar om vokaltecknet', async () => {
+    const backend = fakeBackend({ summary: summary({ tests: ['alef', 'be', 'dal', 'mim'].map((stop) => ({ stop, best: 100, passed: true })) }) });
+    stubMedia();
+    renderApp(<PracticePage seed={4} />, { route: '/road/zebar/lesson/1', path: '/road/:stopId/lesson/:n' });
+    expect(await screen.findByText('Vilket ljud?')).toBeInTheDocument();
+    await playThrough();
+    const answers = events(backend.calls).filter((e) => e.kind === 'recall');
+    expect(answers.filter((e) => e.item_id === 'mark:zebar').length).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe('sluttest', () => {
+  it('har 20 frågor utan omtag och sparar resultatet', async () => {
+    const backend = fakeBackend({ summary: summary({ lessons_done: ['alef:1', 'alef:2', 'alef:3'] }) });
+    stubMedia();
+    renderApp(<PracticePage seed={7} test />, { route: '/road/alef/test', path: '/road/:stopId/test' });
+    await playThroughTest();
+    const all = events(backend.calls);
+    const answers = all.filter((e) => e.kind === 'recall');
+    expect(answers).toHaveLength(20);
+    const right = answers.filter((e) => e.score === 100).length;
+    expect(all.filter((e) => e.kind === 'test_done')).toEqual([{ kind: 'test_done', item_id: 'test:alef', score: right * 5, local_date: expect.any(String) }]);
+    if (right < 18) expect(screen.getByText(/Du behöver 18 för klistermärket/)).toBeInTheDocument();
+    else expect(screen.getByText(/Klistermärket är ditt/)).toBeInTheDocument();
+  });
+});
+
+/** Som playThrough, men testet slutar på sin egen sida. */
+async function playThroughTest() {
+  const user = userEvent.setup();
+  for (let round = 0; round < 40; round++) {
+    if (screen.queryByText(/rätt av 20/)) return;
+    const group = await screen.findByRole('region', { name: 'Övning' });
+    const options = within(group).getAllByRole('button').filter((b) => b.classList.contains('option'));
+    await user.click(options[0]);
+    if (!screen.queryByRole('button', { name: /Nästa/ })) await user.click(options[0]);
+    await user.click(await screen.findByRole('button', { name: /Nästa/ }));
+  }
+  await screen.findByText(/rätt av 20/);
+}
+
+describe('albumet', () => {
+  it('har en plats per stopp och visar vunna klistermärken', async () => {
+    fakeBackend({ summary: summary({ tests: [{ stop: 'alef', best: 95, passed: true }] }) });
+    renderApp(<PathPage />, { route: '/path', path: '/path' });
+    expect(await screen.findByRole('link', { name: 'alef: sitter' })).toHaveClass('stuck');
+    expect(screen.getByRole('link', { name: 'be: inte än' })).toHaveAttribute('href', '/road/be');
+    expect(document.querySelectorAll('.slot')).toHaveLength(35);
+  });
+
+  it('ett vunnet klistermärke som ska repeteras har bleknat', async () => {
+    fakeBackend({ summary: summary({ tests: [{ stop: 'alef', best: 95, passed: true }], memory: [mem('letter:alef', 2, yesterday())] }) });
+    renderApp(<PathPage />, { route: '/path', path: '/path' });
+    expect(await screen.findByRole('link', { name: 'alef: bleknat, öva igen' })).toHaveClass('faded');
+    expect(screen.getByRole('link', { name: /Blekta klistermärken/ })).toHaveAttribute('href', '/review');
+  });
 });
 
 describe('familjeuppdrag och vokaltecken', () => {
-  it('efter lektionen kan barnet säga orden för någon hemma', async () => {
-    const backend = fakeBackend();
-    stubMedia();
-    renderApp(<PracticePage seed={11} />, { route: '/practice/u1', path: '/practice/:unitId' });
-    await playThrough();
-    expect(screen.getByText(/Säg de här orden för någon hemma/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Vi har gjort det/ }));
-    await waitFor(() => {
-      const spoken = recalls(backend.calls).filter((e) => e.kind === 'word_spoken').map((e) => e.item_id).sort();
-      expect(spoken).toEqual(['word:ab', 'word:baba']);
-    });
-  });
-
   it('visar vokaltecken för ord som är nya, inte för ord som sitter', async () => {
     fakeBackend({ summary: summary({ memory: [mem('word:salam', 1, '2000-01-01'), mem('word:gol', 3, '2000-01-01')] }) });
     stubMedia();
     renderApp(<PracticePage seed={2} />, { route: '/review', path: '/review' });
     await screen.findByRole('region', { name: 'Övning' });
     const text = document.body.textContent ?? '';
-    // Repetitionen visar orden skrivna (läs- eller välj-ordövningar) eller som bild.
     expect(text).not.toContain('گُل');
   });
 });
@@ -152,10 +191,21 @@ describe('dagens repetition', () => {
   });
 });
 
+describe('repetition av vokaltecken', () => {
+  it('ett blekt vokaltecken övas i repetitionen', async () => {
+    const backend = fakeBackend({ summary: summary({ memory: [mem('mark:zir', 1, yesterday())] }) });
+    stubMedia();
+    renderApp(<PracticePage seed={5} />, { route: '/review', path: '/review' });
+    await playThrough();
+    expect(new Set(recalls(backend.calls).map((e) => e.item_id))).toEqual(new Set(['mark:zir']));
+  });
+});
+
 describe('startsidan', () => {
-  it('visar albumet och antalet blekta klistermärken', async () => {
+  it('visar bokstavsvägen, albumet och antalet blekta klistermärken', async () => {
     fakeBackend({ summary: summary({ due_today: 3 }) });
     renderApp(<HomePage />);
+    expect(await screen.findByRole('link', { name: /Bokstavsvägen/ })).toHaveAttribute('href', '/road');
     expect(await screen.findByRole('link', { name: /Mitt album/ })).toHaveAttribute('href', '/path');
     const review = screen.getByRole('link', { name: /Blekta klistermärken/ });
     expect(review).toHaveAttribute('href', '/review');

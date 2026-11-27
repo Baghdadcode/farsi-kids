@@ -398,6 +398,13 @@ impl Content {
             "recording" => uuid::Uuid::parse_str(id).is_ok(),
             "sentence" => lc.sentences.sentences.iter().any(|s| s.id == id),
             "story" => lc.stories.stories.iter().any(|s| s.id == id),
+            "mark" => VOWEL_MARKS.contains(&id),
+            // Bokstavsvägen: ett stopp är en bokstav eller ett vokaltecken.
+            "test" => is_stop(lc, id),
+            "lesson" => match id.rsplit_once(':') {
+                Some((stop, n)) => is_stop(lc, stop) && matches!(n.parse::<u8>(), Ok(1..=MAX_LESSONS)),
+                None => false,
+            },
             _ => false,
         }
     }
@@ -654,4 +661,13 @@ mod tests {
         fa.alphabet.letters[1].id = "alef".into();
         assert!(c.validate().is_err());
     }
+}
+
+/// De korta vokaltecknen som har egna stopp på bokstavsvägen (zebar ـَ, zir ـِ, pish ـُ).
+pub const VOWEL_MARKS: [&str; 3] = ["zebar", "zir", "pish"];
+/// Flest lektioner ett stopp på vägen kan ha.
+pub const MAX_LESSONS: u8 = 5;
+
+fn is_stop(lc: &LanguageContent, id: &str) -> bool {
+    VOWEL_MARKS.contains(&id) || lc.alphabet.letters.iter().any(|l| l.id == id)
 }

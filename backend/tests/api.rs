@@ -210,6 +210,32 @@ async fn recall_answers_build_memory_and_stars() {
     assert_eq!(path["units"][0]["letters"][0], "alef");
 }
 
+#[tokio::test]
+async fn road_lessons_and_tests_give_stickers() {
+    let Some((app, _)) = setup().await else { return };
+    let (t, _) = register(&app).await;
+    let (_, child) = call(&app, Method::POST, "/api/v1/children", Some(&t),
+        Some(json!({"nickname": "Nika", "age_band": "6-9", "guardian_consent": true}))).await;
+    let id = child["id"].as_str().unwrap().to_string();
+    let url = format!("/api/v1/children/{id}/events");
+    let ev = |kind: &str, item: &str, score: Option<i64>| json!({"kind": kind, "item_id": item, "score": score, "local_date": today()});
+    for body in [ev("lesson_done", "lesson:alef:1", Some(100)), ev("lesson_done", "lesson:zebar:3", Some(80)),
+        ev("recall", "mark:zebar", Some(100)), ev("test_done", "test:alef", Some(85)), ev("test_done", "test:alef", Some(90)),
+        ev("test_done", "test:be", Some(60))] {
+        let (s, v) = call(&app, Method::POST, &url, Some(&t), Some(body)).await;
+        assert_eq!(s, StatusCode::CREATED, "{v}");
+    }
+    for bad in [ev("lesson_done", "lesson:alef:9", None), ev("lesson_done", "lesson:xyz:1", None), ev("lesson_done", "test:alef", None),
+        ev("test_done", "test:alef", None), ev("test_done", "lesson:alef:1", Some(100)), ev("recall", "mark:sukun", Some(100))] {
+        let (s, _) = call(&app, Method::POST, &url, Some(&t), Some(bad)).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+    }
+    let (_, sum) = call(&app, Method::GET, &format!("/api/v1/children/{id}/summary?today={}", today()), Some(&t), None).await;
+    assert_eq!(sum["lessons_done"], json!(["alef:1", "zebar:3"]));
+    assert_eq!(sum["tests"], json!([{"stop": "alef", "best": 90, "passed": true}, {"stop": "be", "best": 60, "passed": false}]));
+    assert_eq!(sum["stars"], 6, "ett klistermärke (5) och ett vokaltecken i minnet (1)");
+}
+
 fn multipart(fields: &[(&str, &str)], audio: &[u8]) -> (String, Vec<u8>) {
     let boundary = "----farsitestgrans";
     let mut body = Vec::new();

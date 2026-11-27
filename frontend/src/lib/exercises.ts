@@ -24,7 +24,30 @@ export type Exercise =
   /** Se ett ord med bilden → vilken av bokstäverna finns i ordet? */
   | { kind: 'letter_find'; item: string; letter: Letter; options: Letter[] }
   /** Se bokstaven i en sammanbunden form → välj samma bokstav fristående. */
-  | { kind: 'letter_form'; item: string; letter: Letter; form: FormName; options: Letter[] };
+  | { kind: 'letter_form'; item: string; letter: Letter; form: FormName; options: Letter[] }
+  /** Allmän flervalsfråga på bokstavsvägen (latinsk bokstav, namn, ljud, vokaltecken). */
+  | { kind: 'choice'; item: string; question: string; prompt: ChoicePrompt; options: ChoiceOption[]; answer: string }
+  /** Spåra bokstaven på tavlan. */
+  | { kind: 'letter_trace'; item: string; letter: Letter };
+
+/** Något som kan spelas upp (inspelning, innehållsljud eller talsyntes). */
+export interface Playable { item: string; text: string; audio: string | null }
+
+export interface ChoicePrompt {
+  /** Det som visas; tomt när frågan bara är ett ljud. */
+  text: string;
+  /** Persisk text (stort, persiskt typsnitt) eller latinsk. */
+  persian: boolean;
+  play?: Playable;
+}
+
+export interface ChoiceOption {
+  id: string;
+  /** Tomt när alternativet är ett ljud. */
+  label: string;
+  persian: boolean;
+  play?: Playable;
+}
 
 export type ExerciseKind = Exercise['kind'];
 
@@ -58,7 +81,7 @@ export function rng(seed: number): () => number {
   };
 }
 
-function shuffled<T>(items: T[], rand: () => number): T[] {
+export function shuffled<T>(items: T[], rand: () => number): T[] {
   const out = [...items];
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
@@ -68,7 +91,7 @@ function shuffled<T>(items: T[], rand: () => number): T[] {
 }
 
 /** Svarsalternativ: rätt svar + felaktiga, helst från det barnet mött, aldrig dubbletter. */
-function pickOptions<T>(target: T, preferred: T[], fallback: T[], count: number, key: (t: T) => string, allowed: (t: T) => boolean, rand: () => number): T[] {
+export function pickOptions<T>(target: T, preferred: T[], fallback: T[], count: number, key: (t: T) => string, allowed: (t: T) => boolean, rand: () => number): T[] {
   const seen = new Set([key(target)]);
   const wrong: T[] = [];
   for (const pool of [shuffled(preferred, rand), shuffled(fallback, rand)]) {
