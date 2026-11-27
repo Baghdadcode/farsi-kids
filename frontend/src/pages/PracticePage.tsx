@@ -83,8 +83,8 @@ export function PracticePage({ seed = Date.now() }: { seed?: number }) {
         <TopBar back={back} title={title} />
         <TapPishi className="practice-pishi" label="Pishi" stage={pishiStage(summary?.streak.longest ?? 0)} joy={2} />
         <p className="sv center-text">
-          {tr("Inget att repetera i dag – Pishi är stolt över dig! Fortsätt på stigen och lär dig något nytt.",
-            "Nothing to review today – Pishi is proud of you! Carry on along the path and learn something new.")}
+          {tr("Inga blekta klistermärken i dag – Pishi är stolt över dig! Fortsätt fylla albumet med något nytt.",
+            "No faded stickers today – Pishi is proud of you! Keep filling your album with something new.")}
         </p>
         <Link className="btn primary big" to="/path"><Label k="path" /></Link>
       </main>

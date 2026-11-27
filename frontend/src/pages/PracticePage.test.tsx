@@ -35,38 +35,46 @@ async function playThrough() {
   throw new Error('passet tog aldrig slut');
 }
 
-describe('lärstigen', () => {
-  it('visar första lektionen öppen och resten låsta', async () => {
+describe('klisterboken', () => {
+  it('visar första sidan med tomma platser och resten låsta', async () => {
     fakeBackend();
     renderApp(<PathPage />, { route: '/path', path: '/path' });
-    expect(await screen.findByRole('link', { name: /Lektion 1: ا ب د م/ })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /Lektion 2: ن ر س\. Låst/ })).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem')).toHaveLength(10);
+    expect(await screen.findByRole('link', { name: /Sida 1: ا ب د م\. 0 av 6/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /Sida 2: ن ر س\. Låst/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Sidor' })).getAllByRole('link')).toHaveLength(10);
+    expect(screen.getByRole('link', { name: 'be: inte än' })).toHaveAttribute('href', '/letters/be');
+    expect(screen.getByRole('link', { name: /Börja lektionen/ })).toHaveAttribute('href', '/practice/u1');
   });
 
-  it('öppnar lektion 2 när allt i lektion 1 är rätt besvarat', async () => {
-    const today = localDate();
-    const memory = ['letter:alef', 'letter:be', 'letter:dal', 'letter:mim', 'word:baba', 'word:ab'].map((i) => mem(i, 1, today));
+  it('rätt svar sätter fast klistermärken, och en full sida öppnar nästa', async () => {
+    const later = '2999-01-01';
+    const memory = ['letter:alef', 'letter:be', 'letter:dal', 'letter:mim', 'word:baba', 'word:ab'].map((i) => mem(i, 1, later));
+    memory[0] = mem('letter:alef', 3, later);
     fakeBackend({ summary: summary({ memory }) });
     renderApp(<PathPage />, { route: '/path', path: '/path' });
-    expect(await screen.findByRole('link', { name: /Lektion 1: .*Klar/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Lektion 2: ن ر س/ })).toBeInTheDocument();
+    // Sida 1 är full, så barnet hamnar på sida 2.
+    expect(await screen.findByRole('link', { name: /Sida 2: ن ر س\. 0 av/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /Sida 1: .*Full/ })).toBeInTheDocument();
   });
 
-  it('en enhet visar nya bokstäver och ord som går att läsa', async () => {
+  it('klistermärken som ska repeteras har bleknat', async () => {
+    const later = '2999-01-01';
+    const memory = [mem('letter:alef', 3, later), mem('letter:be', 2, yesterday()), mem('letter:dal', 1, later)];
+    fakeBackend({ summary: summary({ memory }) });
+    renderApp(<UnitPage />, { route: '/path/u1', path: '/path/:id' });
+    expect(await screen.findByRole('link', { name: 'alef: sitter riktigt bra' })).toHaveClass('gold');
+    expect(screen.getByRole('link', { name: 'be: bleknat, öva igen' })).toHaveClass('faded');
+    expect(screen.getByRole('link', { name: 'dâl: sitter' })).toHaveClass('stuck');
+    expect(screen.getByRole('link', { name: /Blekta klistermärken/ })).toHaveAttribute('href', '/review');
+  });
+
+  it('en låst sida visar orden men går inte att börja', async () => {
     fakeBackend();
     renderApp(<UnitPage />, { route: '/path/u2', path: '/path/:id' });
     expect(await screen.findByText('مامان')).toBeInTheDocument();
     expect(screen.getByText('نان')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'nun' })).toHaveAttribute('href', '/letters/nun');
-    expect(screen.getByText(/öppnas när du klarat lektionen före/)).toBeInTheDocument();
+    expect(screen.getByText(/öppnas när sidan före är full/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Börja lektionen/ })).not.toBeInTheDocument();
-  });
-
-  it('den första enheten går att börja', async () => {
-    fakeBackend();
-    renderApp(<UnitPage />, { route: '/path/u1', path: '/path/:id' });
-    expect(await screen.findByRole('link', { name: /Börja lektionen/ })).toHaveAttribute('href', '/practice/u1');
   });
 });
 
@@ -130,7 +138,7 @@ describe('dagens repetition', () => {
   it('säger att inget behöver repeteras när inget är dags', async () => {
     fakeBackend({ summary: summary({ memory: [mem('word:nan', 2, '2099-01-01')] }) });
     renderApp(<PracticePage seed={1} />, { route: '/review', path: '/review' });
-    expect(await screen.findByText(/Inget att repetera i dag/)).toBeInTheDocument();
+    expect(await screen.findByText(/Inga blekta klistermärken i dag/)).toBeInTheDocument();
   });
 
   it('övar det som är dags och laddar om stjärnorna efteråt', async () => {
@@ -145,11 +153,11 @@ describe('dagens repetition', () => {
 });
 
 describe('startsidan', () => {
-  it('visar stigen och antalet saker att repetera', async () => {
+  it('visar albumet och antalet blekta klistermärken', async () => {
     fakeBackend({ summary: summary({ due_today: 3 }) });
     renderApp(<HomePage />);
-    expect(await screen.findByRole('link', { name: /Min stig/ })).toHaveAttribute('href', '/path');
-    const review = screen.getByRole('link', { name: /Dagens repetition/ });
+    expect(await screen.findByRole('link', { name: /Mitt album/ })).toHaveAttribute('href', '/path');
+    const review = screen.getByRole('link', { name: /Blekta klistermärken/ });
     expect(review).toHaveAttribute('href', '/review');
     await waitFor(() => expect(screen.getByTestId('due-today')).toHaveTextContent('۳'));
   });

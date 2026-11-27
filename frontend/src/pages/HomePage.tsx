@@ -157,14 +157,14 @@ function ChildHome() {
       </section>
 
       <nav className="learn-row" aria-label={tr("Lär dig", "Learn")}>
-        <StickerLink to="/path" className="sticker-card big c-teal" aria-label={tr("Min stig", "My path")}>
+        <StickerLink to="/path" className="sticker-card big c-teal" aria-label={tr("Mitt album", "My album")}>
           <span className="tape" aria-hidden="true" />
-          <span className="sticker-glyph" aria-hidden="true">🐾</span>
+          <svg className="sticker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18" /><rect x="11" y="7" width="6" height="5" rx="1" transform="rotate(-6 14 9.5)" /><path d="M11 16h6" /></svg>
           <Label k="path" />
         </StickerLink>
-        <StickerLink to="/review" className="sticker-card big c-coral" aria-label={`${tr("Dagens repetition", "Today's review")}: ${summary?.due_today ?? 0}`}>
+        <StickerLink to="/review" className="sticker-card big c-coral" aria-label={`${tr("Blekta klistermärken", "Faded stickers")}: ${summary?.due_today ?? 0}`}>
           <span className="tape" aria-hidden="true" />
-          <span className="sticker-glyph" aria-hidden="true">🧠</span>
+          <svg className="sticker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="13" height="13" rx="2" strokeDasharray="3 3" /><path d="M21 12a6 6 0 1 1-1.8-4.3" /><path d="M21 5v4h-4" /></svg>
           <Label k="review_today" />
           <span className={`due-badge${(summary?.due_today ?? 0) === 0 ? ' none' : ''}`} data-testid="due-today">
             {(summary?.due_today ?? 0) > 0 ? toPersianDigits(summary!.due_today) : '✓'}

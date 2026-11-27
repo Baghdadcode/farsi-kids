@@ -1,137 +1,188 @@
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import type { MemoryItem } from '../lib/api';
 import { readingForm } from '../lib/exercises';
 import { useApp } from '../lib/app-context';
-import { currentUnitIndex, planPath, unitProgress, type UnitPlan, type UnitProgress } from '../lib/path';
+import { currentUnitIndex, MASTERED_LEVEL, planPath, unitProgress, type UnitPlan, type UnitProgress } from '../lib/path';
+import { localDate, toPersianDigits } from '../lib/persian';
 import { useSummary } from '../lib/use-summary';
-import { toPersianDigits } from '../lib/persian';
-import { Label, Stars, TopBar } from '../components/common';
-import { StickerLink } from '../components/StickerLink';
+import { Label, TopBar } from '../components/common';
 import { FONT_FAMILY } from '../components/TraceCanvas';
 
 const COLORS = ['c-teal', 'c-coral', 'c-purple', 'c-yellow', 'c-blue'];
 
-/** Lärstigen med enheter (bokstäver och ord som går att läsa med dem). */
+/** Albumets sidor: varje sida har några nya bokstäver och de ord som går att läsa med dem. */
 export function usePlans(): UnitPlan[] | null {
   const { path, alphabet, words } = useApp();
   return useMemo(() => (path && alphabet && words ? planPath(path, alphabet, words.words) : null), [path, alphabet, words]);
 }
 
+/**
+ * Ett klistermärkes läge:
+ * - `empty`: inte lärt ännu, bara en streckad plats.
+ * - `stuck`: barnet har svarat rätt, klistermärket sitter.
+ * - `faded`: dags att repetera, klistermärket har bleknat.
+ * - `gold`: sitter riktigt bra (nivå 3 eller mer).
+ */
+export type StickerState = 'empty' | 'stuck' | 'faded' | 'gold';
+
+export function stickerState(m: MemoryItem | undefined, today: string): StickerState {
+  if (!m || m.level < 1) return 'empty';
+  if (m.due <= today) return 'faded';
+  return m.level >= MASTERED_LEVEL ? 'gold' : 'stuck';
+}
+
+/** /path visar sidan barnet är på; /path/:id en bestämd sida. */
 export function PathPage() {
-  const { tr } = useApp();
-  const plans = usePlans();
-  const [summary] = useSummary();
-  if (!plans) return <main className="page center">…</main>;
-  const progress = unitProgress(plans, summary?.memory ?? []);
-  const current = currentUnitIndex(progress);
-
-  return (
-    <main className="page house sticker-page">
-      <TopBar title={<Label k="path" />} />
-      <p className="sv muted center-text">
-        {tr("Varje lektion lär dig några nya bokstäver och ord du kan läsa med dem. Nästa lektion öppnas när du kan allt i den förra.",
-          "Each lesson teaches a few new letters and the words you can read with them. The next lesson opens when you know everything in the one before.")}
-      </p>
-      <ol className="path-list" aria-label={tr("Lektioner", "Lessons")}>
-        {plans.map((p, i) => (
-          <li key={p.id} className={`path-stop ${i % 2 ? 'right' : 'left'}`}>
-            <UnitSticker plan={p} progress={progress[i]} current={i === current} />
-          </li>
-        ))}
-      </ol>
-      {summary && <p className="center-text"><Stars n={summary.stars} /></p>}
-    </main>
-  );
+  return <AlbumPage />;
 }
 
-function UnitSticker({ plan, progress, current }: { plan: UnitPlan; progress: UnitProgress; current: boolean }) {
-  const { tr } = useApp();
-  const letters = plan.letters.map((l) => l.char).join(' ');
-  const label = `${tr("Lektion", "Lesson")} ${plan.index + 1}: ${letters}. ${stateLabel(progress, tr)}`;
-  const body = (
-    <>
-      <span className="tape" aria-hidden="true" />
-      <span className="unit-num" aria-hidden="true">{toPersianDigits(plan.index + 1)}</span>
-      <span className="unit-letters" style={{ fontFamily: FONT_FAMILY }} aria-hidden="true">{letters}</span>
-      {progress.state !== 'locked' && (
-        <span className="unit-meta" aria-hidden="true">
-          {progress.state === 'mastered' ? '✓✓' : progress.state === 'done' ? '✓' : `${toPersianDigits(progress.remembered)}/${toPersianDigits(progress.total)}`}
-        </span>
-      )}
-    </>
-  );
-  const cls = `unit-sticker ${COLORS[plan.index % COLORS.length]} state-${progress.state}${current ? ' current' : ''}`;
-  if (progress.state === 'locked') {
-    return <span className={cls} aria-label={label} role="img">{body}</span>;
-  }
-  return <StickerLink to={`/path/${plan.id}`} className={cls} aria-label={label}>{body}</StickerLink>;
-}
-
-function stateLabel(p: UnitProgress, tr: (sv: string, en: string) => string): string {
-  switch (p.state) {
-    case 'locked': return tr("Låst", "Locked");
-    case 'mastered': return tr("Allt sitter", "All mastered");
-    case 'done': return tr("Klar", "Done");
-    default: return tr(`${p.remembered} av ${p.total} kan du`, `You know ${p.remembered} of ${p.total}`);
-  }
-}
-
-/** En enhet: de nya bokstäverna (tryck för att spåra) och orden, och knappen till lektionen. */
 export function UnitPage() {
   const { id } = useParams();
+  return <AlbumPage id={id} />;
+}
+
+function AlbumPage({ id }: { id?: string }) {
   const { tr, helpLanguage } = useApp();
   const plans = usePlans();
   const [summary] = useSummary();
   if (!plans) return <main className="page center">…</main>;
-  const index = plans.findIndex((p) => p.id === id);
+  const memory = summary?.memory ?? [];
+  const progress = unitProgress(plans, memory);
+  const index = id === undefined ? currentUnitIndex(progress) : plans.findIndex((p) => p.id === id);
   const plan = plans[index];
-  if (!plan) return <main className="page center"><TopBar back="/path" /><p className="sv">{tr("Lektionen finns inte.", "Lesson not found.")}</p></main>;
-  const progress = unitProgress(plans, summary?.memory ?? [])[index];
-  const level = new Map((summary?.memory ?? []).map((m) => [m.item_id, m.level]));
-  const mark = (item: string) => {
-    const l = level.get(item) ?? 0;
-    return l >= 3 ? '✓✓' : l >= 1 ? '✓' : null;
-  };
+  if (!plan) return <main className="page center"><TopBar back="/path" /><p className="sv">{tr("Sidan finns inte.", "Page not found.")}</p></main>;
+  const state = progress[index];
+  const locked = state.state === 'locked';
+  const today = localDate();
+  const byItem = new Map(memory.map((m) => [m.item_id, m]));
+  const sticker = (item: string): StickerState => (locked ? 'empty' : stickerState(byItem.get(item), today));
+  const faded = plan.items.filter((i) => sticker(i) === 'faded').length;
+  const full = state.state === 'done' || state.state === 'mastered';
+  const next = plans[index + 1];
 
   return (
-    <main className="page house sticker-page">
-      <TopBar back="/path" title={<span className="label"><span className="fa">{tr("Lektion", "Lesson")} {toPersianDigits(index + 1)}</span></span>} />
-      {progress?.state === 'locked' ? (
-        <p className="sv notice">{tr("Den här lektionen öppnas när du klarat lektionen före.", "This lesson opens when you have finished the one before.")}</p>
-      ) : null}
-      <section aria-label={tr("Nya bokstäver", "New letters")}>
-        <p className="sv muted">{tr("Nya bokstäver – tryck för att spåra", "New letters – tap to trace")}</p>
-        <div className="unit-letter-row">
-          {plan.letters.map((l, i) => (
-            <Link key={l.id} to={`/letters/${l.id}`} className={`letter-sticker ${COLORS[i % COLORS.length]}`} aria-label={l.name_translit}>
-              <span style={{ fontFamily: FONT_FAMILY }}>{l.char}</span>
-              {mark(`letter:${l.id}`) && <span className="sticker-mark" aria-hidden="true">{mark(`letter:${l.id}`)}</span>}
-            </Link>
-          ))}
+    <main className="page house sticker-page album">
+      <TopBar back="/" title={<Label k="path" />} />
+      <PageTabs plans={plans} progress={progress} index={index} />
+
+      <section className={`album-page${locked ? ' locked' : ''}`} aria-label={`${tr("Sida", "Page")} ${index + 1}`}>
+        <header className="album-page-head">
+          <span className="fa album-page-num">صفحه {toPersianDigits(index + 1)}</span>
+          <span className="album-count" aria-label={tr(`${state.remembered} av ${state.total} klistermärken`, `${state.remembered} of ${state.total} stickers`)}>
+            {toPersianDigits(state.remembered)}/{toPersianDigits(state.total)}
+          </span>
+        </header>
+
+        <div className="album-letters">
+          {plan.letters.map((l, i) => {
+            const s = sticker(`letter:${l.id}`);
+            return (
+              <Link key={l.id} to={`/letters/${l.id}`} className={`slot letter-slot ${s} ${COLORS[i % COLORS.length]}`} aria-label={`${l.name_translit}: ${stateText(s, tr)}`}>
+                <span style={{ fontFamily: FONT_FAMILY }}>{l.char}</span>
+                <SlotMark state={s} />
+              </Link>
+            );
+          })}
         </div>
-      </section>
-      {plan.words.length > 0 && (
-        <section aria-label={tr("Ord du kan läsa nu", "Words you can read now")}>
-          <p className="sv muted">{tr("Ord du kan läsa nu", "Words you can read now")}</p>
-          <ul className="word-grid">
-            {plan.words.map((w) => (
-              <li key={w.id}>
-                <span className="word-card static">
-                  <span className="word-emoji" aria-hidden="true">{w.emoji}</span>
-                  <span className="word-fa" style={{ fontFamily: FONT_FAMILY }}>{readingForm(w, level.get(`word:${w.id}`) ?? 0)}</span>
+
+        {plan.words.length > 0 && (
+          <ul className="album-words" aria-label={tr("Ord", "Words")}>
+            {plan.words.map((w, i) => {
+              const s = sticker(`word:${w.id}`);
+              return (
+                <li key={w.id} className={`slot word-slot ${s} ${COLORS[(i + 2) % COLORS.length]}`} aria-label={`${w.meaning[helpLanguage]}: ${stateText(s, tr)}`}>
+                  <span className="word-fa" style={{ fontFamily: FONT_FAMILY }}>{readingForm(w, byItem.get(`word:${w.id}`)?.level ?? 0)}</span>
                   <span className="help" dir="ltr">{w.meaning[helpLanguage]}</span>
-                  {mark(`word:${w.id}`) && <span className="sound-state" aria-hidden="true">{mark(`word:${w.id}`)}</span>}
-                </span>
-              </li>
-            ))}
+                  <SlotMark state={s} />
+                </li>
+              );
+            })}
           </ul>
-        </section>
+        )}
+      </section>
+
+      {locked ? (
+        <p className="sv notice">{tr("Den här sidan öppnas när sidan före är full.", "This page opens when the page before is full.")}</p>
+      ) : (
+        <div className="album-actions">
+          {!full && (
+            <Link className="btn primary big" to={`/practice/${plan.id}`}>
+              <Label k="start_lesson" />
+            </Link>
+          )}
+          {faded > 0 && (
+            <Link className="btn big" to="/review">
+              <Label k="review_today" /> <span className="due-badge">{toPersianDigits(faded)}</span>
+            </Link>
+          )}
+          {full && faded === 0 && (
+            <p className="sv center-text">{tr("Sidan är full!", "The page is full!")}</p>
+          )}
+          {full && next && (
+            <Link className="btn primary big" to={`/path/${next.id}`}>
+              {tr("Nästa sida", "Next page")}
+            </Link>
+          )}
+        </div>
       )}
-      {progress?.state !== 'locked' && (
-        <Link className="btn primary big" to={`/practice/${plan.id}`}>
-          <Label k="start_lesson" />
-        </Link>
-      )}
+      <p className="sv muted center-text">
+        {tr("Rätt svar sätter fast ett klistermärke. Klistermärken bleknar med tiden; öva så blir de fina igen.",
+          "A right answer sticks a sticker on. Stickers fade over time; practise and they look new again.")}
+      </p>
     </main>
   );
+}
+
+function PageTabs({ plans, progress, index }: { plans: UnitPlan[]; progress: UnitProgress[]; index: number }) {
+  const { tr } = useApp();
+  return (
+    <nav className="album-tabs" aria-label={tr("Sidor", "Pages")}>
+      {plans.map((p, i) => {
+        const s = progress[i].state;
+        const label = `${tr("Sida", "Page")} ${i + 1}: ${p.letters.map((l) => l.char).join(' ')}. ${tabState(progress[i], tr)}`;
+        return (
+          <Link
+            key={p.id}
+            to={`/path/${p.id}`}
+            className={`album-tab state-${s}${i === index ? ' active' : ''}`}
+            aria-label={label}
+            aria-current={i === index ? 'page' : undefined}
+          >
+            {toPersianDigits(i + 1)}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function SlotMark({ state }: { state: StickerState }) {
+  if (state === 'gold') return <span className="slot-mark gold" aria-hidden="true">★</span>;
+  if (state === 'faded') {
+    return (
+      <span className="slot-mark faded" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
+      </span>
+    );
+  }
+  return null;
+}
+
+function stateText(s: StickerState, tr: (sv: string, en: string) => string): string {
+  switch (s) {
+    case 'empty': return tr("inte än", "not yet");
+    case 'faded': return tr("bleknat, öva igen", "faded, practise again");
+    case 'gold': return tr("sitter riktigt bra", "stuck for good");
+    default: return tr("sitter", "stuck");
+  }
+}
+
+function tabState(p: UnitProgress, tr: (sv: string, en: string) => string): string {
+  switch (p.state) {
+    case 'locked': return tr("Låst", "Locked");
+    case 'mastered': return tr("Allt sitter riktigt bra", "All stuck for good");
+    case 'done': return tr("Full", "Full");
+    default: return tr(`${p.remembered} av ${p.total}`, `${p.remembered} of ${p.total}`);
+  }
 }
