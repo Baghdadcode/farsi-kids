@@ -17,14 +17,17 @@ export function Label({ k, as: Tag = 'span', className, faOnly = false }: { k: s
   );
 }
 
-export function TopBar({ back = '/', title }: { back?: string | null; title?: ReactNode }) {
+/** `close` visar ett kryss i stället för pilen, t.ex. för att lämna en lektion. */
+export function TopBar({ back = '/', title, close = false }: { back?: string | null; title?: ReactNode; close?: boolean }) {
   const navigate = useNavigate();
-  const { activeChild, t } = useApp();
+  const { activeChild, t, tr } = useApp();
   return (
     <header className="topbar">
       {back !== null ? (
-        <button className="icon-btn" onClick={() => navigate(back)} aria-label={t('back').help || t('back').fa}>
-          <span aria-hidden="true">→</span>
+        <button className="icon-btn" onClick={() => navigate(back)} aria-label={close ? tr("Stäng", "Close") : t('back').help || t('back').fa}>
+          {close
+            ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12" /><path d="M18 6L6 18" /></svg>
+            : <span aria-hidden="true">→</span>}
         </button>
       ) : (
         <span />

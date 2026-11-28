@@ -91,12 +91,12 @@ export function PracticePage({ seed: firstSeed = Date.now(), test = false }: { s
 
   if (!activeChild) return <main className="page center"><TopBar /><p className="sv">{tr("Välj en profil först.", "Pick a profile first.")}</p></main>;
   if (road && !mode) return <main className="page center"><TopBar back="/road" /><p className="sv">{tr("Lektionen finns inte.", "Lesson not found.")}</p></main>;
-  if (!exercises) return <main className="page center"><TopBar back={back} title={title} />…</main>;
+  if (!exercises) return <main className="page center"><TopBar back={back} title={title} close />…</main>;
 
   if (exercises.length === 0) {
     return (
       <main className="page house sticker-page center">
-        <TopBar back={back} title={title} />
+        <TopBar back={back} title={title} close />
         <TapPishi className="practice-pishi" label="Pishi" stage={pishiStage(summary?.streak.longest ?? 0)} joy={2} />
         <p className="sv center-text">
           {tr("Inga blekta klistermärken i dag – Pishi är stolt över dig! Fortsätt på bokstavsvägen.",
@@ -139,9 +139,9 @@ function useReading() {
 
 interface Result { right: number; total: number; firstRight: number; wrong: Exercise[] }
 
-/** Pil åt vänster: framåt i en app som läses från höger till vänster. */
+/** Pil åt höger: nästa fråga. */
 function NextIcon() {
-  return <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5" /><path d="M11 6l-6 6 6 6" /></svg>;
+  return <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></svg>;
 }
 
 function Session({ exercises, mode, title, back, startStars, reload, road, onRetry }: {
@@ -204,7 +204,7 @@ function Session({ exercises, mode, title, back, startStars, reload, road, onRet
 
   return (
     <main className="page house sticker-page practice">
-      <TopBar back={back} title={title} />
+      <TopBar back={back} title={title} close />
       <div className="practice-progress" role="progressbar" aria-valuemin={0} aria-valuemax={queue.length} aria-valuenow={pos}>
         <span style={{ width: `${(pos / queue.length) * 100}%` }} />
       </div>
@@ -238,7 +238,7 @@ function Finished({ words, summary, result, startStars, mode, back, title, child
   const nextLesson = lesson && lesson.n < lesson.stop.lessons ? lesson.n + 1 : null;
   return (
     <main className="page house sticker-page center practice-done">
-      <TopBar back={back} title={title} />
+      <TopBar back={back} title={title} close />
       <TapPishi className="practice-pishi" label="Pishi" stage={pishiStage(summary?.streak.longest ?? 0)} joy={2} outfit={outfit} />
       <Label k="all_done" as="h2" />
       <p className="sv center-text">
@@ -309,7 +309,7 @@ function TestFinished({ stop, road, result, count, summary, back, title, onRetry
   const gained = summary ? Math.max(0, summary.stars - startStars) : 0;
   return (
     <main className="page house sticker-page center practice-done">
-      <TopBar back={back} title={title} />
+      <TopBar back={back} title={title} close />
       {passed ? (
         <>
           <div className="test-sticker"><StopSticker stop={stop} state="passed" big /></div>
