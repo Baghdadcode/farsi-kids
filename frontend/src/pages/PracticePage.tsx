@@ -4,7 +4,7 @@ import { useApp } from '../lib/app-context';
 import { learningLevel, type ChildSummary, type Letter, type Word } from '../lib/api';
 import { readingForm, reviewExercises, type Exercise, type Pools } from '../lib/exercises';
 import { markQuestion, roadLesson, roadTest, type RoadContext } from '../lib/road-exercises';
-import { currentStop, lettersUpTo, readableWords, roadProgress, TEST_LENGTH, TEST_PASS, type Stop } from '../lib/road';
+import { currentStop, readableWords, roadProgress, testPass, type Stop } from '../lib/road';
 import { useRoad } from '../lib/use-road';
 import { recordingSupported, useLocalRecorder } from '../lib/voice';
 import { checkSpoken } from '../lib/speech-check';
@@ -59,7 +59,8 @@ export function PracticePage({ seed: firstSeed = Date.now(), test = false }: { s
     const young = activeChild.age_band === '6-9';
     const pools: Pools = {
       alphabet, words: words.words,
-      known: { letters: lettersUpTo(road, reach), words: readableWords(road, reach, alphabet, words.words) },
+      // Alfabetet kommer först på vägen, så alla bokstäver kan vara svarsalternativ.
+      known: { letters: alphabet.letters, words: readableWords(road, reach, alphabet, words.words) },
       hasAudio, optionCount: young ? 3 : 4, spelling: !young, speaking: recordingSupported(),
     };
     const ctx: RoadContext = { road, alphabet, words: words.words, pools, lang: helpLanguage };
@@ -258,8 +259,8 @@ function TestFinished({ stop, road, result, count, summary, back, title, onRetry
   stop: Stop; road: Stop[]; result: Result; count: number; summary: ChildSummary | null; back: string; title: ReactNode; onRetry: () => void; startStars: number;
 }) {
   const { tr } = useApp();
-  // Ett kort test (för få frågor att göra) räknas i proportion till 18 av 20.
-  const needed = Math.ceil((TEST_PASS / TEST_LENGTH) * count);
+  // 90 % rätt: 18 av 20 för alfabetet, 9 av 10 för en bokstav.
+  const needed = testPass(stop, count);
   const passed = result.firstRight >= needed;
   const next = road[stop.index + 1];
   const gained = summary ? Math.max(0, summary.stars - startStars) : 0;

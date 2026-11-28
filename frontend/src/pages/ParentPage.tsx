@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../lib/app-context';
+import { useRoad } from '../lib/use-road';
 import { ApiError, type AuthProviders, type Child, type ChildSummary, type OAuthProvider, type Parent, type ProfileBand } from '../lib/api';
-import { localDate, toPersianDigits } from '../lib/persian';
+import { localDate } from '../lib/persian';
 import { LanguageSwitch, Label, Sv, TopBar } from '../components/common';
 
 const AVATARS = ['🦁', '🐯', '🦊', '🐼', '🐸', '🦋', '🐢', '🦉', '🐬', '🦄'];
@@ -239,7 +240,8 @@ export function ParentGate() {
 }
 
 function ParentDashboard() {
-  const { api, children, reloadChildren, selectChild, signOut, setHelpLanguage, helpLanguage, alphabet, words, tr } = useApp();
+  const { api, children, reloadChildren, selectChild, signOut, setHelpLanguage, helpLanguage, alphabet, tr } = useApp();
+  const road = useRoad();
   const navigate = useNavigate();
   const [summaries, setSummaries] = useState<Record<string, ChildSummary>>({});
 
@@ -268,7 +270,7 @@ function ParentDashboard() {
       {children.length === 0 && <Sv className="muted">{tr("Inga profiler än. Lägg till en för dig själv eller ett barn nedan.", "No profiles yet. Add one for yourself or a child below.")}</Sv>}
       <div className="summary-list">
         {children.map((c) => (
-          <ChildProgress key={c.id} child={c} summary={summaries[c.id]} totalLetters={alphabet?.letters.length ?? 32} totalWords={words?.words.length ?? 20} onStart={() => start(c)} />
+          <ChildProgress key={c.id} child={c} summary={summaries[c.id]} totalLetters={alphabet?.letters.length ?? 32} totalStops={road?.length ?? 35} onStart={() => start(c)} />
         ))}
       </div>
 
@@ -352,12 +354,13 @@ function ContentReviewNote() {
   return <Sv className="notice">{pending} {tr("persiska exempelord och texter väntar fortfarande på granskning av en modersmålstalare.", "Persian example words and texts are still waiting for review by a native speaker.")}</Sv>;
 }
 
-export function ChildProgress({ child, summary, totalLetters, totalWords, onStart }: {
-  child: Child; summary?: ChildSummary; totalLetters: number; totalWords: number; onStart: () => void;
+/** Framsteg i klartext: några få siffror, inga diagram eller märken. */
+export function ChildProgress({ child, summary, totalLetters, totalStops, onStart }: {
+  child: Child; summary?: ChildSummary; totalLetters: number; totalStops: number; onStart: () => void;
 }) {
   const { tr } = useApp();
-  const max = Math.max(1, ...(summary?.last_14_days.map((d) => d.count) ?? [1]));
-  const weekday = new Intl.DateTimeFormat('fa-IR-u-ca-gregory', { weekday: 'narrow' });
+  const stickers = summary?.tests.filter((t) => t.passed).length ?? 0;
+  const remembered = summary?.memory.filter((m) => m.level >= 1).length ?? 0;
   return (
     <article className="card progress-card" aria-label={`${tr("Framsteg för", "Progress for")} ${child.nickname}`}>
       <header className="progress-head">
@@ -370,32 +373,13 @@ export function ChildProgress({ child, summary, totalLetters, totalWords, onStar
         <button className="btn primary small" onClick={onStart}><Sv as="span">{tr("Börja öva", "Start practising")}</Sv></button>
       </header>
       {!summary ? <Sv className="muted">{tr("Laddar…", "Loading…")}</Sv> : (
-        <>
-          <dl className="stats">
-            <div><dt><Sv as="span">{tr("Dagar i rad", "Days in a row")}</Sv></dt><dd data-testid="streak">🔥 {toPersianDigits(summary.streak.current)}</dd></div>
-            <div><dt><Sv as="span">{tr("Längsta serie", "Longest streak")}</Sv></dt><dd>{toPersianDigits(summary.streak.longest)}</dd></div>
-            <div><dt><Sv as="span">{tr("Bokstäver", "Letters")}</Sv></dt><dd data-testid="letters">{toPersianDigits(summary.letters_traced.length)} / {toPersianDigits(totalLetters)}</dd></div>
-            <div><dt><Sv as="span">{tr("Ord hörda", "Words heard")}</Sv></dt><dd data-testid="words">{toPersianDigits(summary.words_heard.length)} / {toPersianDigits(totalWords)}</dd></div>
-            <div><dt><Sv as="span">{tr("Stjärnor", "Stars")}</Sv></dt><dd>⭐ {toPersianDigits(summary.stars)}</dd></div>
-          </dl>
-          <div className="bars" role="img" aria-label={tr("Övningar per dag, senaste 14 dagarna", "Practice per day, last 14 days")}>
-            {summary.last_14_days.map((d) => (
-              <div key={d.date} className="bar-col" title={`${d.date}: ${d.count}`}>
-                <div className="bar" style={{ height: `${(d.count / max) * 100}%` }} />
-                <span className="bar-label">{weekday.format(new Date(d.date + 'T12:00:00'))}</span>
-              </div>
-            ))}
-          </div>
-          <ul className="reward-list">
-            {summary.rewards.map((r) => (
-              <li key={r.id} className={r.earned ? 'earned' : ''} title={tr(r.label_sv, r.label_en)}>
-                <span aria-hidden="true">{r.emoji}</span>
-                <Sv as="span">{tr(r.label_sv, r.label_en)}</Sv>
-                <span className="muted">{toPersianDigits(r.progress)}/{toPersianDigits(r.target)}</span>
-              </li>
-            ))}
-          </ul>
-        </>
+        <ul className="plain-stats" dir="ltr">
+          <li data-testid="stickers">{tr(`Klistermärken: ${stickers} av ${totalStops}`, `Stickers: ${stickers} of ${totalStops}`)}</li>
+          <li data-testid="letters">{tr(`Spårade bokstäver: ${summary.letters_traced.length} av ${totalLetters}`, `Letters traced: ${summary.letters_traced.length} of ${totalLetters}`)}</li>
+          <li data-testid="remembered">{tr(`Saker i minnet: ${remembered}`, `Things remembered: ${remembered}`)}</li>
+          <li data-testid="streak">{tr(`Dagar i rad: ${summary.streak.current}`, `Days in a row: ${summary.streak.current}`)}</li>
+          <li>{tr(`Stjärnor: ${summary.stars}`, `Stars: ${summary.stars}`)}</li>
+        </ul>
       )}
     </article>
   );

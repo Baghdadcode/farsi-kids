@@ -1,13 +1,14 @@
 /**
- * Frågorna på bokstavsvägen. Varje steg har sina lektioner (7 frågor) och ett sluttest
- * (20 frågor). Frågor som inte går att göra (inget ljud, för få ord) byts mot en
- * bokstavsfråga, så att en lektion alltid har sina 7 frågor.
+ * Frågorna på bokstavsvägen. En lektion har 7 frågor. Alfabetsstoppet går igenom fyra
+ * nya bokstäver per lektion, och dess sluttest (20 frågor) tar bokstäver från hela
+ * alfabetet. Övriga stopp har ett kort sluttest (10 frågor). Frågor som inte går att
+ * göra (inget ljud, för få ord) byts mot en bokstavsfråga.
  */
 import type { HelpLanguage, Letter } from './api';
 import { makeExercise, pickOptions, rng, shuffled, type ChoiceOption, type Exercise, type ExerciseKind, type Pools } from './exercises';
 import {
-  allLatin, LESSON_LENGTH, LESSON_REVIEW, latinOf, MARKS, soundSpelling, stopItem, stopWords, syllable,
-  TEST_LENGTH, TEST_REVIEW, type Mark, type Stage, type Stop,
+  allLatin, alphabetGroup, LESSON_LENGTH, LESSON_REVIEW, latinOf, MARKS, soundSpelling, stopItem, stopWords, syllable,
+  type Mark, type Stage, type Stop,
 } from './road';
 import type { Alphabet, Word } from './api';
 
@@ -16,22 +17,25 @@ type Q =
   | 'word_read' | 'word_pick' | 'word_listen' | 'word_spell' | 'word_say'
   | 'mark_latin' | 'mark_pick';
 
-const MEET: Q[] = ['latin', 'name', 'to_letter', 'latin', 'match', 'to_letter', 'name'];
+/** Alfabetsstoppet: frågorna i en lektion, en bokstav i taget ur lektionens fyra. */
+const ALPHABET: Q[] = ['latin', 'to_letter', 'name', 'latin', 'match', 'to_letter', 'latin'];
 const FORMS: Q[] = ['form', 'find', 'form', 'latin', 'find', 'form', 'name'];
 const WORDS: Q[] = ['word_read', 'word_pick', 'word_listen', 'word_read', 'word_pick', 'latin', 'word_read'];
+const READ_SAY: Q[] = ['word_spell', 'word_read', 'word_say', 'find', 'word_spell', 'word_say', 'word_pick'];
+const TWINS: Q[] = ['latin', 'match', 'form', 'name', 'form', 'find', 'match'];
 const MARK: Q[] = ['mark_latin', 'mark_pick', 'mark_latin', 'mark_pick', 'mark_latin', 'mark_pick', 'mark_latin'];
 
 /** Lektionerna per steg: vilka sorters frågor som kommer i vilken ordning. */
 export const LESSON_PLANS: Record<Stage, Q[][]> = {
-  A: [MEET, ['listen', 'match', 'to_letter', 'find', 'latin', 'listen', 'match'], ['trace', 'latin', 'name', 'to_letter', 'find', 'trace', 'latin']],
-  M: [MARK, ['mark_pick', 'mark_latin', 'mark_pick', 'mark_latin', 'mark_pick', 'mark_latin', 'mark_pick'], MARK],
-  B: [MEET, FORMS, WORDS, ['trace', 'form', 'word_read', 'to_letter', 'word_pick', 'find', 'latin']],
-  C: [MEET, FORMS, WORDS, ['word_spell', 'find', 'word_spell', 'form', 'word_read', 'word_spell', 'to_letter'],
-    ['word_read', 'word_say', 'word_read', 'word_say', 'word_pick', 'word_say', 'latin']],
-  D: [['latin', 'name', 'match', 'latin', 'name', 'match', 'to_letter'], FORMS, WORDS,
-    ['word_spell', 'find', 'word_spell', 'form', 'word_read', 'word_spell', 'to_letter'],
-    ['word_read', 'word_say', 'word_read', 'word_say', 'word_pick', 'word_say', 'latin']],
+  X: [ALPHABET],
+  M: [MARK, ['mark_pick', 'mark_latin', 'mark_pick', 'mark_latin', 'mark_pick', 'mark_latin', 'mark_pick']],
+  B: [FORMS, WORDS],
+  C: [FORMS, WORDS, READ_SAY],
+  D: [TWINS, WORDS, READ_SAY],
 };
+
+/** Frågor om tidigare stopp i sluttestet (alfabetet har inga stopp före sig). */
+const TEST_REVIEW = 3;
 
 const FALLBACK: Q[] = ['latin', 'to_letter', 'name', 'form', 'match'];
 
@@ -138,6 +142,7 @@ function wordQuestion(g: Gen, q: Q, words: Word[]): Exercise | null {
 
 function question(g: Gen, stop: Stop, q: Q): Exercise | null {
   if (stop.kind === 'mark') return markChoice(g, q, stop.mark);
+  if (stop.kind === 'alphabet') return letterChoice(g, q, stop.letters[Math.floor(g.rand() * stop.letters.length)]);
   if (q.startsWith('word_')) return wordQuestion(g, q, stopWords(g.ctx.road, stop, g.ctx.alphabet, g.ctx.words));
   return letterChoice(g, q, stop.letter);
 }
@@ -163,8 +168,23 @@ function reviewQuestion(g: Gen, stop: Stop): Exercise | null {
   return questionOrFallback(g, s, kinds[Math.floor(g.rand() * kinds.length)], 0);
 }
 
+/** En lektion i alfabetsstoppet: lektionens fyra bokstäver, och från lektion 2 en fråga om en tidigare. */
+function alphabetLesson(g: Gen, stop: Extract<Stop, { kind: 'alphabet' }>, n: number): Exercise[] {
+  const group = alphabetGroup(stop, n);
+  const earlier = stop.letters.slice(0, (n - 1) * group.length);
+  const out: Exercise[] = [];
+  ALPHABET.forEach((q, i) => {
+    const review = n > 1 && i === ALPHABET.length - 1;
+    const letter = review ? earlier[Math.floor(g.rand() * earlier.length)] : group[i % group.length];
+    const ex = letterChoice(g, q, letter) ?? FALLBACK.map((f) => letterChoice(g, f, letter)).find(Boolean) ?? null;
+    if (ex) out.push(ex);
+  });
+  return out;
+}
+
 export function roadLesson(ctx: RoadContext, stop: Stop, n: number, seed: number): Exercise[] {
   const g: Gen = { ctx, rand: rng(seed), wordTurn: 0 };
+  if (stop.kind === 'alphabet') return alphabetLesson(g, stop, n);
   const plan = LESSON_PLANS[stop.stage][n - 1] ?? LESSON_PLANS[stop.stage][0];
   const reviews = stop.index > 0 ? LESSON_REVIEW : 0;
   const out: Exercise[] = [];
@@ -179,16 +199,24 @@ export function roadLesson(ctx: RoadContext, stop: Stop, n: number, seed: number
   return out;
 }
 
-/** Sluttestet: 16 frågor om stoppet ur alla dess lektioner (utan spåra och säga) och 4 om tidigare stopp. */
+/**
+ * Sluttestet. Alfabetet: 20 olika bokstäver ur hela alfabetet. Övriga stopp: 7 frågor
+ * om stoppet ur dess lektioner (utan säga) och 3 om tidigare stopp.
+ */
 export function roadTest(ctx: RoadContext, stop: Stop, seed: number): Exercise[] {
   const g: Gen = { ctx, rand: rng(seed), wordTurn: 0 };
+  if (stop.kind === 'alphabet') {
+    const kinds: Q[] = ['latin', 'to_letter', 'name'];
+    return shuffled(stop.letters, g.rand).slice(0, stop.testLength).map((l, i) =>
+      letterChoice(g, kinds[i % kinds.length], l) ?? letterChoice(g, 'match', l)).filter((e): e is Exercise => Boolean(e));
+  }
   const kinds = shuffled(
     LESSON_PLANS[stop.stage].slice(0, stop.lessons).flat().filter((q) => q !== 'trace' && q !== 'word_say'),
     g.rand,
   );
-  const reviews = stop.index > 0 ? TEST_REVIEW : 0;
+  const reviews = TEST_REVIEW;
   const out: Exercise[] = [];
-  for (let i = 0; out.length < TEST_LENGTH - reviews && i < kinds.length * 2; i++) {
+  for (let i = 0; out.length < stop.testLength - reviews && i < kinds.length * 2; i++) {
     const ex = questionOrFallback(g, stop, kinds[i % kinds.length], i);
     if (ex) out.push(ex);
   }
@@ -196,7 +224,7 @@ export function roadTest(ctx: RoadContext, stop: Stop, seed: number): Exercise[]
     const ex = reviewQuestion(g, stop) ?? questionOrFallback(g, stop, 'latin', i);
     if (ex) out.push(ex);
   }
-  return shuffled(out, g.rand).slice(0, TEST_LENGTH);
+  return shuffled(out, g.rand).slice(0, stop.testLength);
 }
 
 /** En repetitionsfråga om ett vokaltecken (för blekta klistermärken). */

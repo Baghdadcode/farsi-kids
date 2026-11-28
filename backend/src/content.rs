@@ -666,7 +666,7 @@ mod tests {
 /// De korta vokaltecknen som har egna stopp på bokstavsvägen (zebar ـَ, zir ـِ, pish ـُ).
 pub const VOWEL_MARKS: [&str; 3] = ["zebar", "zir", "pish"];
 /// Flest lektioner ett stopp på vägen kan ha.
-pub const MAX_LESSONS: u8 = 5;
+pub const MAX_LESSONS: u8 = 8;
 
 fn is_stop(lc: &LanguageContent, id: &str) -> bool {
     VOWEL_MARKS.contains(&id) || lc.alphabet.letters.iter().any(|l| l.id == id)

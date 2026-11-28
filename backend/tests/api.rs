@@ -225,7 +225,7 @@ async fn road_lessons_and_tests_give_stickers() {
         let (s, v) = call(&app, Method::POST, &url, Some(&t), Some(body)).await;
         assert_eq!(s, StatusCode::CREATED, "{v}");
     }
-    for bad in [ev("lesson_done", "lesson:alef:9", None), ev("lesson_done", "lesson:xyz:1", None), ev("lesson_done", "test:alef", None),
+    for bad in [ev("lesson_done", "lesson:alef:12", None), ev("lesson_done", "lesson:xyz:1", None), ev("lesson_done", "test:alef", None),
         ev("test_done", "test:alef", None), ev("test_done", "lesson:alef:1", Some(100)), ev("recall", "mark:sukun", Some(100))] {
         let (s, _) = call(&app, Method::POST, &url, Some(&t), Some(bad)).await;
         assert_eq!(s, StatusCode::BAD_REQUEST);

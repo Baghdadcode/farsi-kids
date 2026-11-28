@@ -1,13 +1,14 @@
 /**
- * Bokstavsvägen: ett stopp per bokstav (i lärordningen från content/<språk>/path.json)
- * och tre små stopp för de korta vokaltecknen direkt efter de fyra första bokstäverna.
- * Varje stopp har några lektioner (7 frågor) och ett sluttest (20 frågor, 18 rätt krävs).
- * Klarat sluttest ger stoppets klistermärke i albumet och öppnar nästa stopp.
+ * Bokstavsvägen. Första stoppet (alef) är hela alfabetet: varje lektion visar fyra nya
+ * bokstäver, och sluttestet (20 frågor) gäller alla. Sedan kommer tre små stopp för de
+ * korta vokaltecknen, och därefter ett stopp per bokstav (be och framåt, i lärordningen
+ * från content/<språk>/path.json) med former, ord, läsning och tal. Varje lektion har
+ * 7 frågor. Ett klarat sluttest (90 % rätt) ger stoppets klistermärke och öppnar nästa.
  */
 import type { Alphabet, ChildSummary, HelpLanguage, LearningPath, Letter, Word } from './api';
 import { lettersOfWord } from './path';
 
-export type Stage = 'A' | 'M' | 'B' | 'C' | 'D';
+export type Stage = 'X' | 'M' | 'B' | 'C' | 'D';
 
 export interface Mark {
   id: 'zebar' | 'zir' | 'pish';
@@ -23,39 +24,54 @@ export const MARKS: Mark[] = [
   { id: 'pish', char: 'ُ', latin: 'o' },
 ];
 
+interface StopBase { id: string; index: number; stage: Stage; lessons: number; testLength: number }
+
 export type Stop =
-  | { kind: 'letter'; id: string; index: number; stage: Stage; lessons: number; letter: Letter }
-  | { kind: 'mark'; id: string; index: number; stage: Stage; lessons: number; mark: Mark };
+  /** Hela alfabetet; id är första bokstaven (alef). */
+  | (StopBase & { kind: 'alphabet'; letters: Letter[] })
+  | (StopBase & { kind: 'letter'; letter: Letter })
+  | (StopBase & { kind: 'mark'; mark: Mark });
 
 export const LESSON_LENGTH = 7;
-export const TEST_LENGTH = 20;
-export const TEST_PASS = 18;
-/** Frågor om tidigare stopp: i varje lektion (efter de första stoppen) och i sluttestet. */
+/** Nya bokstäver per lektion i alfabetsstoppet. */
+export const ALPHABET_GROUP = 4;
+/** Andel rätt som krävs på sluttestet (18 av 20, 9 av 10). */
+export const PASS_SHARE = 0.9;
+/** Frågor om tidigare stopp i varje lektion. */
 export const LESSON_REVIEW = 1;
-export const TEST_REVIEW = 4;
 
-const LESSONS: Record<Stage, number> = { A: 3, M: 3, B: 4, C: 5, D: 5 };
+const LESSONS: Record<Exclude<Stage, 'X'>, number> = { M: 2, B: 2, C: 3, D: 3 };
 
-/** Steg efter bokstavens plats (1-baserad) på vägen. */
+/** Steg efter bokstavens plats (1-baserad) i lärordningen. */
 function stageOf(position: number): Stage {
-  if (position <= 4) return 'A';
   if (position <= 12) return 'B';
   if (position <= 22) return 'C';
   return 'D';
 }
 
+export function testPass(stop: Stop, count = stop.testLength): number {
+  return Math.ceil(PASS_SHARE * count);
+}
+
 export function buildRoad(path: LearningPath, alphabet: Alphabet): Stop[] {
   const byId = new Map(alphabet.letters.map((l) => [l.id, l]));
   const letters = path.units.flatMap((u) => u.letters).map((id) => byId.get(id)).filter((l): l is Letter => Boolean(l));
-  const stops: Stop[] = [];
-  letters.forEach((letter, i) => {
-    const stage = stageOf(i + 1);
-    stops.push({ kind: 'letter', id: letter.id, index: stops.length, stage, lessons: LESSONS[stage], letter });
-    if (i === 3) {
-      for (const mark of MARKS) stops.push({ kind: 'mark', id: mark.id, index: stops.length, stage: 'M', lessons: LESSONS.M, mark });
-    }
+  if (letters.length === 0) return [];
+  const stops: Stop[] = [{
+    kind: 'alphabet', id: letters[0].id, index: 0, stage: 'X', letters,
+    lessons: Math.ceil(letters.length / ALPHABET_GROUP), testLength: 20,
+  }];
+  for (const mark of MARKS) stops.push({ kind: 'mark', id: mark.id, index: stops.length, stage: 'M', lessons: LESSONS.M, testLength: 10, mark });
+  letters.slice(1).forEach((letter, i) => {
+    const stage = stageOf(i + 2) as Exclude<Stage, 'X'>;
+    stops.push({ kind: 'letter', id: letter.id, index: stops.length, stage, lessons: LESSONS[stage], testLength: 10, letter });
   });
   return stops;
+}
+
+/** Bokstäverna som en lektion i alfabetsstoppet lär ut. */
+export function alphabetGroup(stop: Extract<Stop, { kind: 'alphabet' }>, n: number): Letter[] {
+  return stop.letters.slice((n - 1) * ALPHABET_GROUP, n * ALPHABET_GROUP);
 }
 
 /** Hur bokstaven skrivs med latinska bokstäver, eller null om ingen enkel motsvarighet finns. */
@@ -89,9 +105,12 @@ export function allLatin(lang: HelpLanguage): string[] {
   return [...out];
 }
 
-/** Bokstäverna man kan på stoppet (det och alla före). */
+/**
+ * Bokstäverna man kan *läsa ord med* på stoppet: alef (som alfabetsstoppet är uppkallat
+ * efter) och bokstäverna med egna stopp fram till och med det.
+ */
 export function lettersUpTo(road: Stop[], index: number): Letter[] {
-  return road.slice(0, index + 1).flatMap((s) => (s.kind === 'letter' ? [s.letter] : []));
+  return road.slice(0, index + 1).flatMap((s) => (s.kind === 'letter' ? [s.letter] : s.kind === 'alphabet' ? [s.letters[0]] : []));
 }
 
 /** Ord som går att läsa med bokstäverna fram till stoppet och som innehåller stoppets bokstav. */
@@ -115,7 +134,7 @@ export function readableWords(road: Stop[], index: number, alphabet: Alphabet, w
 
 /** Saken som minnesövningarna sparar för stoppet. */
 export function stopItem(stop: Stop): string {
-  return stop.kind === 'letter' ? `letter:${stop.id}` : `mark:${stop.id}`;
+  return stop.kind === 'mark' ? `mark:${stop.id}` : `letter:${stop.id}`;
 }
 
 export type StopState = 'locked' | 'open' | 'passed';

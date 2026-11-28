@@ -1,7 +1,6 @@
-import { Fragment } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useApp } from '../lib/app-context';
-import { currentStop, latinOf, lessonOpen, roadProgress, TEST_LENGTH, TEST_PASS, testOpen, type Stage, type Stop, type StopProgress } from '../lib/road';
+import { alphabetGroup, currentStop, latinOf, lessonOpen, roadProgress, testOpen, testPass, type Stop, type StopProgress } from '../lib/road';
 import { useRoad } from '../lib/use-road';
 import { useSummary } from '../lib/use-summary';
 import { toPersianDigits } from '../lib/persian';
@@ -12,10 +11,12 @@ export const STICKER_COLORS = ['c-teal', 'c-coral', 'c-purple', 'c-yellow', 'c-b
 
 /** Det som står på klistermärket: bokstaven, eller vokaltecknet på en tatweel (ـَ). */
 export function stopGlyph(stop: Stop): string {
-  return stop.kind === 'letter' ? stop.letter.char : `ـ${stop.mark.char}`;
+  if (stop.kind === 'mark') return `ـ${stop.mark.char}`;
+  return stop.kind === 'letter' ? stop.letter.char : stop.letters[0].char;
 }
 
 export function stopName(stop: Stop): string {
+  if (stop.kind === 'alphabet') return 'alefbâ';
   return stop.kind === 'letter' ? stop.letter.name_translit : stop.mark.id;
 }
 
@@ -28,14 +29,6 @@ export function StopSticker({ stop, state, big = false, current = false }: { sto
   );
 }
 
-const STAGE_TITLES: Record<Stage, { fa: string; sv: string; en: string }> = {
-  A: { fa: 'آشنایی با حروف', sv: 'Lär känna bokstäverna', en: 'Meet the letters' },
-  M: { fa: 'صداهای کوتاه', sv: 'Korta vokaler', en: 'Short vowels' },
-  B: { fa: 'اولین کلمه‌ها', sv: 'Första orden', en: 'First words' },
-  C: { fa: 'خواندن', sv: 'Läsa', en: 'Reading' },
-  D: { fa: 'حروف هم‌صدا', sv: 'Bokstäver med samma ljud', en: 'Letters that sound the same' },
-};
-
 function stateText(p: StopProgress, tr: (sv: string, en: string) => string): string {
   if (p.state === 'locked') return tr("Låst", "Locked");
   if (p.state === 'passed') return tr("Klistermärket är ditt", "Sticker collected");
@@ -44,7 +37,7 @@ function stateText(p: StopProgress, tr: (sv: string, en: string) => string): str
 
 /** Bokstavsvägen: alla stopp i ordning, grupperade efter steg. */
 export function RoadPage() {
-  const { tr, helpLanguage } = useApp();
+  const { tr } = useApp();
   const road = useRoad();
   const [summary] = useSummary();
   if (!road) return <main className="page center">…</main>;
@@ -56,30 +49,21 @@ export function RoadPage() {
     <main className="page house sticker-page road">
       <TopBar title={<Label k="road" />} />
       <p className="sv muted center-text">
-        {tr(`Varje stopp är en bokstav. Klara lektionerna och sluttestet så får du klistermärket. ${collected} av ${road.length} klistermärken.`,
-          `Each stop is a letter. Finish the lessons and the final test to win its sticker. ${collected} of ${road.length} stickers.`)}
+        {tr(`Först hela alfabetet, sedan en bokstav i taget. Klara lektionerna och sluttestet så får du klistermärket. ${collected} av ${road.length} klistermärken.`,
+          `First the whole alphabet, then one letter at a time. Finish the lessons and the final test to win the sticker. ${collected} of ${road.length} stickers.`)}
       </p>
       <ol className="road-list" aria-label={tr("Stopp", "Stops")}>
         {road.map((stop, i) => {
           const p = progress[i];
-          const newStage = i === 0 || road[i - 1].stage !== stop.stage;
-          const t = STAGE_TITLES[stop.stage];
           const label = `${tr("Stopp", "Stop")} ${i + 1}: ${stopName(stop)}. ${stateText(p, tr)}`;
           const sticker = <StopSticker stop={stop} state={p.state} current={i === current} />;
           return (
-            <Fragment key={stop.id}>
-              {newStage && (
-                <li className="road-stage" aria-hidden="true">
-                  <span className="fa">{t.fa}</span> <span className="help" dir="ltr">{t[helpLanguage]}</span>
-                </li>
-              )}
-              <li className={`road-stop pos-${i % 4}`}>
+              <li key={stop.id} className={`road-stop pos-${i % 4}`}>
                 {p.state === 'locked'
                   ? <span className="road-token" role="img" aria-label={label}>{sticker}</span>
                   : <Link className="road-token" to={`/road/${stop.id}`} aria-label={label}>{sticker}</Link>}
                 {i === current && <span className="road-here sv">{tr("Du är här", "You are here")}</span>}
               </li>
-            </Fragment>
           );
         })}
       </ol>
@@ -97,8 +81,8 @@ export function StopPage() {
   const stop = road.find((s) => s.id === stopId);
   if (!stop) return <main className="page center"><TopBar back="/road" /><p className="sv">{tr("Stoppet finns inte.", "Stop not found.")}</p></main>;
   const p = roadProgress(road, summary)[stop.index];
-  const latin = stop.kind === 'letter' ? latinOf(stop.id, helpLanguage) : stop.mark.latin;
-  const best = p.best === null ? null : Math.round((p.best * TEST_LENGTH) / 100);
+  const latin = stop.kind === 'letter' ? latinOf(stop.id, helpLanguage) : stop.kind === 'mark' ? stop.mark.latin : null;
+  const best = p.best === null ? null : Math.round((p.best * stop.testLength) / 100);
 
   return (
     <main className="page house sticker-page stop-page">
@@ -109,6 +93,7 @@ export function StopPage() {
           <strong>{stopName(stop)}</strong>
           {latin && <span className="muted"> · {latin}</span>}
         </p>
+        {stop.kind === 'alphabet' && <p className="sv muted center-text">{tr("Hela alfabetet: fyra nya bokstäver i varje lektion.", "The whole alphabet: four new letters in each lesson.")}</p>}
         {stop.kind === 'letter' && p.state !== 'locked' && (
           <Link className="btn" to={`/letters/${stop.id}`}>{tr("Spåra bokstaven", "Trace the letter")}</Link>
         )}
@@ -124,10 +109,10 @@ export function StopPage() {
             <li key={n}>
               {open
                 ? <Link className={`lesson-card${done ? ' done' : ''}`} to={`/road/${stop.id}/lesson/${n}`} aria-label={`${text}${done ? `: ${tr("klar", "done")}` : ''}`}>
-                    <span className="lesson-num">{toPersianDigits(n)}</span><span className="sv">{text}</span><span className="lesson-mark" aria-hidden="true">{mark}</span>
+                    <span className="lesson-num">{toPersianDigits(n)}</span><span className="sv">{text}</span><GroupLetters stop={stop} n={n} /><span className="lesson-mark" aria-hidden="true">{mark}</span>
                   </Link>
                 : <span className="lesson-card locked" aria-label={`${text}: ${tr("låst", "locked")}`}>
-                    <span className="lesson-num">{toPersianDigits(n)}</span><span className="sv">{text}</span><LockIcon />
+                    <span className="lesson-num">{toPersianDigits(n)}</span><span className="sv">{text}</span><GroupLetters stop={stop} n={n} /><LockIcon />
                   </span>}
             </li>
           );
@@ -136,8 +121,8 @@ export function StopPage() {
       <section className={`test-card${testOpen(stop, p) ? '' : ' locked'}`} aria-label={tr("Sluttest", "Final test")}>
         <Label k="final_test" />
         <p className="sv">
-          {tr(`${TEST_LENGTH} frågor. ${TEST_PASS} rätt ger klistermärket.`, `${TEST_LENGTH} questions. ${TEST_PASS} right wins the sticker.`)}
-          {best !== null && ` ${tr(`Bästa: ${best} av ${TEST_LENGTH}.`, `Best: ${best} of ${TEST_LENGTH}.`)}`}
+          {tr(`${stop.testLength} frågor. ${testPass(stop)} rätt ger klistermärket.`, `${stop.testLength} questions. ${testPass(stop)} right wins the sticker.`)}
+          {best !== null && ` ${tr(`Bästa: ${best} av ${stop.testLength}.`, `Best: ${best} of ${stop.testLength}.`)}`}
         </p>
         {testOpen(stop, p)
           ? <Link className="btn primary big" to={`/road/${stop.id}/test`}>{p.state === 'passed' ? tr("Gör testet igen", "Take the test again") : tr("Börja testet", "Start the test")}</Link>
@@ -145,6 +130,12 @@ export function StopPage() {
       </section>
     </main>
   );
+}
+
+/** I alfabetsstoppet visar varje lektion sina fyra bokstäver. */
+function GroupLetters({ stop, n }: { stop: Stop; n: number }) {
+  if (stop.kind !== 'alphabet') return null;
+  return <span className="lesson-letters" style={{ fontFamily: FONT_FAMILY }} aria-hidden="true">{alphabetGroup(stop, n).map((l) => l.char).join(' ')}</span>;
 }
 
 function LockIcon() {

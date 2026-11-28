@@ -42,20 +42,21 @@ const events = (calls: { method: string; path: string; body: unknown }[]) =>
   calls.filter((c) => c.method === 'POST' && c.path.endsWith('/events')).map((c) => c.body as { kind: string; item_id: string; score: number });
 
 describe('bokstavsvägen', () => {
-  it('har ett stopp per bokstav och tre vokalstopp efter mim, och bara det första är öppet', async () => {
+  it('börjar med alfabetet, sedan vokaltecknen och en bokstav i taget; bara det första är öppet', async () => {
     fakeBackend();
     renderApp(<RoadPage />, { route: '/road', path: '/road' });
-    expect(await screen.findByRole('link', { name: /Stopp 1: alef\. Öppen/ })).toHaveAttribute('href', '/road/alef');
-    expect(screen.getByRole('img', { name: /Stopp 2: be\. Låst/ })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /Stopp 5: zebar\. Låst/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Stopp 1: alefbâ\. Öppen/ })).toHaveAttribute('href', '/road/alef');
+    expect(screen.getByRole('img', { name: /Stopp 2: zebar\. Låst/ })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Stopp 5: be\. Låst/ })).toBeInTheDocument();
+    expect(screen.queryByText('Första orden')).not.toBeInTheDocument();
     expect(within(screen.getByRole('list', { name: 'Stopp' })).getAllByRole('img').length + 1).toBe(35);
   });
 
   it('ett klarat sluttest ger klistermärket och öppnar nästa stopp', async () => {
     fakeBackend({ summary: summary({ tests: [{ stop: 'alef', best: 90, passed: true }] }) });
     renderApp(<RoadPage />, { route: '/road', path: '/road' });
-    expect(await screen.findByRole('link', { name: /Stopp 1: alef\. Klistermärket är ditt/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Stopp 2: be\. Öppen/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Stopp 1: alefbâ\. Klistermärket är ditt/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Stopp 2: zebar\. Öppen/ })).toBeInTheDocument();
   });
 
   it('ett stopp öppnar lektionerna i tur och ordning och testet sist', async () => {
@@ -68,7 +69,7 @@ describe('bokstavsvägen', () => {
   });
 
   it('när alla lektioner är klara går sluttestet att börja', async () => {
-    fakeBackend({ summary: summary({ lessons_done: ['alef:1', 'alef:2', 'alef:3'], tests: [{ stop: 'alef', best: 75, passed: false }] }) });
+    fakeBackend({ summary: summary({ lessons_done: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `alef:${n}`), tests: [{ stop: 'alef', best: 75, passed: false }] }) });
     renderApp(<StopPage />, { route: '/road/alef', path: '/road/:stopId' });
     expect(await screen.findByRole('link', { name: 'Börja testet' })).toHaveAttribute('href', '/road/alef/test');
     expect(screen.getByText(/Bästa: 15 av 20/)).toBeInTheDocument();
@@ -76,14 +77,14 @@ describe('bokstavsvägen', () => {
 });
 
 describe('lektion på vägen', () => {
-  it('har 7 frågor om bokstaven, tar om fel svar och sparar lektionen som klar', async () => {
+  it('alfabetets första lektion har 7 frågor om fyra bokstäver, tar om fel svar och sparar lektionen', async () => {
     const backend = fakeBackend();
     stubMedia();
     renderApp(<PracticePage seed={11} />, { route: '/road/alef/lesson/1', path: '/road/:stopId/lesson/:n' });
     await playThrough();
     const all = events(backend.calls);
     const answers = all.filter((e) => e.kind === 'recall');
-    expect(new Set(answers.map((e) => e.item_id))).toEqual(new Set(['letter:alef']));
+    expect(new Set(answers.map((e) => e.item_id))).toEqual(new Set(['letter:alef', 'letter:be', 'letter:dal', 'letter:mim']));
     const wrong = answers.filter((e) => e.score === 0).length;
     expect(answers.length).toBeGreaterThanOrEqual(7);
     expect(answers.length).toBeLessThanOrEqual(7 + wrong);
@@ -105,7 +106,7 @@ describe('lektion på vägen', () => {
   });
 
   it('vokalstoppet frågar om vokaltecknet', async () => {
-    const backend = fakeBackend({ summary: summary({ tests: ['alef', 'be', 'dal', 'mim'].map((stop) => ({ stop, best: 100, passed: true })) }) });
+    const backend = fakeBackend({ summary: summary({ tests: [{ stop: 'alef', best: 100, passed: true }] }) });
     stubMedia();
     renderApp(<PracticePage seed={4} />, { route: '/road/zebar/lesson/1', path: '/road/:stopId/lesson/:n' });
     expect(await screen.findByText('Vilket ljud?')).toBeInTheDocument();
@@ -117,7 +118,7 @@ describe('lektion på vägen', () => {
 
 describe('sluttest', () => {
   it('har 20 frågor utan omtag och sparar resultatet', async () => {
-    const backend = fakeBackend({ summary: summary({ lessons_done: ['alef:1', 'alef:2', 'alef:3'] }) });
+    const backend = fakeBackend({ summary: summary({ lessons_done: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `alef:${n}`) }) });
     stubMedia();
     renderApp(<PracticePage seed={7} test />, { route: '/road/alef/test', path: '/road/:stopId/test' });
     await playThroughTest();
@@ -149,7 +150,7 @@ describe('albumet', () => {
   it('har en plats per stopp och visar vunna klistermärken', async () => {
     fakeBackend({ summary: summary({ tests: [{ stop: 'alef', best: 95, passed: true }] }) });
     renderApp(<PathPage />, { route: '/path', path: '/path' });
-    expect(await screen.findByRole('link', { name: 'alef: sitter' })).toHaveClass('stuck');
+    expect(await screen.findByRole('link', { name: 'alefbâ: sitter' })).toHaveClass('stuck');
     expect(screen.getByRole('link', { name: 'be: inte än' })).toHaveAttribute('href', '/road/be');
     expect(document.querySelectorAll('.slot')).toHaveLength(35);
   });
@@ -157,7 +158,7 @@ describe('albumet', () => {
   it('ett vunnet klistermärke som ska repeteras har bleknat', async () => {
     fakeBackend({ summary: summary({ tests: [{ stop: 'alef', best: 95, passed: true }], memory: [mem('letter:alef', 2, yesterday())] }) });
     renderApp(<PathPage />, { route: '/path', path: '/path' });
-    expect(await screen.findByRole('link', { name: 'alef: bleknat, öva igen' })).toHaveClass('faded');
+    expect(await screen.findByRole('link', { name: 'alefbâ: bleknat, öva igen' })).toHaveClass('faded');
     expect(screen.getByRole('link', { name: /Blekta klistermärken/ })).toHaveAttribute('href', '/review');
   });
 });

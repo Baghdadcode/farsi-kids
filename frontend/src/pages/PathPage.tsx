@@ -26,10 +26,9 @@ export function stickerState(won: boolean, m: MemoryItem | undefined, today: str
 }
 
 const PAGES: { stages: Stage[]; sv: string; en: string; fa: string }[] = [
-  { stages: ['A', 'M'], fa: 'صفحه ۱', sv: 'Första bokstäverna och vokalerna', en: 'First letters and vowels' },
-  { stages: ['B'], fa: 'صفحه ۲', sv: 'Första orden', en: 'First words' },
-  { stages: ['C'], fa: 'صفحه ۳', sv: 'Läsa', en: 'Reading' },
-  { stages: ['D'], fa: 'صفحه ۴', sv: 'Samma ljud', en: 'Same sounds' },
+  { stages: ['X', 'M', 'B'], fa: 'صفحه ۱', sv: 'Alfabetet, vokalerna och de första orden', en: 'The alphabet, vowels and first words' },
+  { stages: ['C'], fa: 'صفحه ۲', sv: 'Läsa', en: 'Reading' },
+  { stages: ['D'], fa: 'صفحه ۳', sv: 'Samma ljud', en: 'Same sounds' },
 ];
 
 /** Albumet: ett klistermärke per bokstav och vokaltecken, vunnet på bokstavsvägen. */
