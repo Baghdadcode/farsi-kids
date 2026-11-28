@@ -27,7 +27,7 @@ const recalls = (calls: { method: string; path: string; body: unknown }[]) =>
 async function playThrough() {
   const user = userEvent.setup();
   for (let round = 0; round < 40; round++) {
-    if (screen.queryByText('Klart!')) return;
+    if (screen.queryByText('Klart!') || screen.queryByText(/Lektion \d+ klar!/)) return;
     const group = await screen.findByRole('region', { name: 'Övning' });
     const options = within(group).getAllByRole('button').filter((b) => b.classList.contains('option'));
     await user.click(options[0]);
@@ -63,7 +63,7 @@ describe('bokstavsvägen', () => {
     fakeBackend({ summary: summary({ lessons_done: ['alef:1'] }) });
     renderApp(<StopPage />, { route: '/road/alef', path: '/road/:stopId' });
     expect(await screen.findByRole('link', { name: 'Lektion 1: klar' })).toHaveAttribute('href', '/road/alef/lesson/1');
-    expect(screen.getByRole('link', { name: 'Lektion 2' })).toHaveAttribute('href', '/road/alef/lesson/2');
+    expect(screen.getByRole('link', { name: 'Lektion 2' })).toHaveClass('next');
     expect(screen.getByLabelText('Lektion 3: låst')).toBeInTheDocument();
     expect(screen.getByText(/Öppnas när alla lektioner är klara/)).toBeInTheDocument();
   });
@@ -89,7 +89,10 @@ describe('lektion på vägen', () => {
     expect(answers.length).toBeGreaterThanOrEqual(7);
     expect(answers.length).toBeLessThanOrEqual(7 + wrong);
     expect(all.filter((e) => e.kind === 'lesson_done').map((e) => e.item_id)).toEqual(['lesson:alef:1']);
-    expect(screen.getByRole('link', { name: 'Lektion 2' })).toHaveAttribute('href', '/road/alef/lesson/2');
+    // Firandet: Pishi och stjärnor, sedan tillbaka till stoppet (eller direkt med "Fortsätt").
+    expect(screen.getByText(/Lektion 1 klar!.*Lektion 2 är öppen/)).toBeInTheDocument();
+    expect(document.querySelectorAll('.spark').length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'Fortsätt' })).toHaveAttribute('href', '/road/alef');
   });
 
   it('markerar rätt svar grönt och ett fel svar rött', async () => {

@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { useApp } from '../lib/app-context';
 import { alphabetGroup, currentStop, latinOf, lessonOpen, roadProgress, testOpen, testPass, type Stop, type StopProgress } from '../lib/road';
 import { useRoad } from '../lib/use-road';
@@ -74,6 +74,7 @@ export function RoadPage() {
 /** Ett stopp: dess lektioner och sluttestet. */
 export function StopPage() {
   const { stopId } = useParams();
+  const location = useLocation();
   const { tr, helpLanguage } = useApp();
   const road = useRoad();
   const [summary] = useSummary();
@@ -83,6 +84,10 @@ export function StopPage() {
   const p = roadProgress(road, summary)[stop.index];
   const latin = stop.kind === 'letter' ? latinOf(stop.id, helpLanguage) : stop.kind === 'mark' ? stop.mark.latin : null;
   const best = p.best === null ? null : Math.round((p.best * stop.testLength) / 100);
+  // Nästa lektion att göra lyser, och den barnet just klarat får en liten bock-animation.
+  const nextLesson = p.state === 'locked' ? null : Array.from({ length: stop.lessons }, (_, k) => k + 1).find((n) => !p.lessonsDone.has(n)) ?? null;
+  const justDone = (location.state as { justDone?: number } | null)?.justDone;
+  const testIsNext = nextLesson === null && p.state === 'open' && testOpen(stop, p);
 
   return (
     <main className="page house sticker-page stop-page">
@@ -102,13 +107,14 @@ export function StopPage() {
       <ol className="lesson-list" aria-label={tr("Lektioner", "Lessons")}>
         {Array.from({ length: stop.lessons }, (_, k) => k + 1).map((n) => {
           const done = p.lessonsDone.has(n);
+          const isNext = n === nextLesson;
           const open = lessonOpen(p, n);
           const text = `${tr("Lektion", "Lesson")} ${n}`;
           const mark = done ? '✓' : open ? '' : '';
           return (
             <li key={n}>
               {open
-                ? <Link className={`lesson-card${done ? ' done' : ''}`} to={`/road/${stop.id}/lesson/${n}`} aria-label={`${text}${done ? `: ${tr("klar", "done")}` : ''}`}>
+                ? <Link className={`lesson-card${done ? ' done' : ''}${isNext ? ' next' : ''}${n === justDone ? ' just-done' : ''}`} to={`/road/${stop.id}/lesson/${n}`} aria-label={`${text}${done ? `: ${tr("klar", "done")}` : ''}`}>
                     <span className="lesson-num">{toPersianDigits(n)}</span><span className="sv">{text}</span><GroupLetters stop={stop} n={n} /><span className="lesson-mark" aria-hidden="true">{mark}</span>
                   </Link>
                 : <span className="lesson-card locked" aria-label={`${text}: ${tr("låst", "locked")}`}>
@@ -125,7 +131,7 @@ export function StopPage() {
           {best !== null && ` ${tr(`Bästa: ${best} av ${stop.testLength}.`, `Best: ${best} of ${stop.testLength}.`)}`}
         </p>
         {testOpen(stop, p)
-          ? <Link className="btn primary big" to={`/road/${stop.id}/test`}>{p.state === 'passed' ? tr("Gör testet igen", "Take the test again") : tr("Börja testet", "Start the test")}</Link>
+          ? <Link className={`btn primary big${testIsNext ? ' pulse' : ''}`} to={`/road/${stop.id}/test`}>{p.state === 'passed' ? tr("Gör testet igen", "Take the test again") : tr("Börja testet", "Start the test")}</Link>
           : <p className="sv muted">{tr("Öppnas när alla lektioner är klara.", "Opens when all the lessons are done.")}</p>}
       </section>
     </main>

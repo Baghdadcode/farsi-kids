@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '../lib/app-context';
 import { learningLevel, type ChildSummary, type Letter, type Word } from '../lib/api';
 import { readingForm, reviewExercises, type Exercise, type Pools } from '../lib/exercises';
@@ -193,6 +193,7 @@ function Session({ exercises, mode, title, back, startStars, reload, road, onRet
   if (finished) {
     const summary = finished === 'loading' ? null : finished;
     if (mode.kind === 'test') return <TestFinished stop={mode.stop} road={road} result={result} count={exercises.length} summary={summary} back={back} title={title} onRetry={onRetry} startStars={startStars} />;
+    if (mode.kind === 'lesson') return <LessonCelebration stop={mode.stop} n={mode.n} result={result} summary={summary} childId={activeChild?.id} startStars={startStars} />;
     return <Finished words={uniqueWords(queue)} summary={summary} result={result} startStars={startStars} mode={mode} back={back} title={title} childId={activeChild?.id} />;
   }
 
@@ -250,6 +251,43 @@ function Finished({ words, summary, result, startStars, mode, back, title, child
         {lesson && !nextLesson && <Link className="btn primary" to={`/road/${lesson.stop.id}/test`}><Label k="final_test" /></Link>}
         <Link className="btn" to={back}><Label k="back" /></Link>
       </div>
+    </main>
+  );
+}
+
+/** Hur länge firandet visas innan barnet kommer tillbaka till stoppet. */
+export const CELEBRATION_MS = 3800;
+const BURST = Array.from({ length: 16 }, (_, i) => i);
+
+/**
+ * Efter en lektion: Pishi hoppar och stjärnor sprakar, sedan tillbaka till stoppet där
+ * nästa lektion väntar. Barnet kan också trycka på "Fortsätt" direkt.
+ */
+function LessonCelebration({ stop, n, result, summary, childId, startStars }: {
+  stop: Stop; n: number; result: Result; summary: ChildSummary | null; childId?: string; startStars: number;
+}) {
+  const { tr } = useApp();
+  const navigate = useNavigate();
+  const [outfit] = useOutfit(childId, summary?.stars ?? startStars);
+  const target = `/road/${stop.id}`;
+  useEffect(() => {
+    const t = window.setTimeout(() => navigate(target, { state: { justDone: n } }), CELEBRATION_MS);
+    return () => window.clearTimeout(t);
+  }, [navigate, target, n]);
+  const last = n >= stop.lessons;
+  return (
+    <main className="page house sticker-page center celebration" aria-live="polite">
+      <div className="burst" aria-hidden="true">
+        {BURST.map((i) => <span key={i} className={`spark s${i % 4}`} style={{ ['--a' as string]: `${(360 / BURST.length) * i}deg`, ['--d' as string]: `${110 + (i % 3) * 30}px` }} />)}
+      </div>
+      <TapPishi className="practice-pishi celebrate-pishi" label="Pishi" stage={pishiStage(summary?.streak.longest ?? 0)} joy={2} outfit={outfit} />
+      <h2 className="label celebrate-title"><span className="fa">آفرین!</span></h2>
+      <p className="sv center-text">
+        {tr(`Lektion ${n} klar! ${result.firstRight} rätt av ${result.firstRight + result.wrong.length}.`, `Lesson ${n} done! ${result.firstRight} right out of ${result.firstRight + result.wrong.length}.`)}{' '}
+        {last ? tr("Nu väntar sluttestet.", "The final test is waiting.") : tr(`Lektion ${n + 1} är öppen.`, `Lesson ${n + 1} is open.`)}
+      </p>
+      <div className="celebrate-timer" aria-hidden="true"><span style={{ animationDuration: `${CELEBRATION_MS}ms` }} /></div>
+      <Link className="btn primary big" to={target} state={{ justDone: n }}>{tr("Fortsätt", "Continue")}</Link>
     </main>
   );
 }

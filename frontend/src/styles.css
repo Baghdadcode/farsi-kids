@@ -681,3 +681,33 @@ h1.label .fa { font-size: 2.2rem; }
 .plain-stats li { padding: 8px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
 .lesson-letters { font-size: 1.4rem; letter-spacing: 2px; }
 a.sticker-book { display: block; text-decoration: none; color: inherit; }
+
+/* Firande efter en lektion. */
+.celebration { position: relative; overflow: hidden; }
+.burst { position: absolute; top: 34%; left: 50%; width: 0; height: 0; pointer-events: none; }
+.spark { position: absolute; width: 26px; height: 26px; margin: -13px; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); animation: spark 1.4s cubic-bezier(.2,.8,.3,1) both; }
+.spark.s0 { background: var(--yellow); }
+.spark.s1 { background: var(--coral); }
+.spark.s2 { background: var(--teal); }
+.spark.s3 { background: var(--purple); }
+@keyframes spark {
+  0% { transform: rotate(var(--a)) translateY(0) scale(0.3); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) scale(1.1) rotate(180deg); opacity: 0; }
+}
+.celebrate-pishi { animation: pishi-hop 0.7s ease-in-out 3; }
+@keyframes pishi-hop { 0%, 100% { transform: translateY(0) rotate(0); } 40% { transform: translateY(-34px) rotate(-6deg); } 60% { transform: translateY(-34px) rotate(6deg); } }
+.celebrate-title { animation: pop-in 0.5s cubic-bezier(.3,1.6,.5,1) both; font-size: 2.4rem; }
+@keyframes pop-in { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.celebrate-timer { width: min(260px, 70%); height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.celebrate-timer > span { display: block; height: 100%; background: var(--teal); transform-origin: left; animation: timer linear both; }
+@keyframes timer { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.lesson-card.next { outline: 4px solid var(--yellow); outline-offset: 3px; animation: next-glow 1.6s ease-in-out infinite; }
+@keyframes next-glow { 50% { outline-color: rgba(255, 201, 60, 0.3); } }
+.lesson-card.just-done .lesson-mark { display: inline-block; animation: pop-in 0.6s cubic-bezier(.3,1.6,.5,1) 0.2s both; font-size: 1.4rem; }
+.btn.pulse { animation: next-glow 1.6s ease-in-out infinite; outline: 4px solid var(--yellow); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .spark, .celebrate-pishi, .celebrate-title, .lesson-card.next, .btn.pulse, .lesson-card.just-done .lesson-mark { animation: none; }
+  .spark { opacity: 0; }
+  .celebrate-timer > span { animation: none; transform: scaleX(1); }
+}
