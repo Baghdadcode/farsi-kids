@@ -8,6 +8,9 @@ import { TapPishi } from '../components/Pishi';
 import { StickerLink } from '../components/StickerLink';
 import { pishiJoy, pishiStage } from '../lib/pishi';
 import { useOutfit } from '../lib/wardrobe';
+import { useRoad } from '../lib/use-road';
+import { roadProgress } from '../lib/road';
+import { stopGlyph, stopName } from './RoadPage';
 
 export function HomePage() {
   const { token, activeChild, children, selectChild, contentError, tr } = useApp();
@@ -100,22 +103,23 @@ function WelcomeStickers() {
 const BOOK_SLOTS = 7;
 
 function ChildHome() {
-  const { api, activeChild, selectChild, alphabet, t, tr } = useApp();
+  const { api, activeChild, selectChild, t, tr } = useApp();
   const [summary, setSummary] = useState<ChildSummary | null>(null);
   useEffect(() => {
     if (activeChild) api.summary(activeChild.id, localDate()).then(setSummary).catch(() => setSummary(null));
   }, [api, activeChild]);
   const [outfit] = useOutfit(activeChild?.id, summary?.stars ?? 0);
+  const road = useRoad();
   if (!activeChild) return null;
   const greeting = t('pishi_greeting');
   const longest = Math.max(summary?.streak.longest ?? 0, summary?.streak.current ?? 0);
   const stage = pishiStage(longest);
   const joy = pishiJoy(summary?.streak.current ?? 0, summary?.streak.active_today ?? false);
 
-  // Klistermärkesboken: varje spårad bokstav blir ett klistermärke (de senaste i alfabetsordning).
-  const traced = new Set(summary?.letters_traced ?? []);
-  const letters = alphabet?.letters ?? [];
-  const stickers = letters.filter((l) => traced.has(l.id)).slice(-BOOK_SLOTS);
+  // Klistermärkesboken: klistermärkena barnet vunnit på bokstavsvägen (de senaste).
+  const progress = road ? roadProgress(road, summary) : [];
+  const won = (road ?? []).filter((_, i) => progress[i].state === 'passed');
+  const stickers = won.slice(-BOOK_SLOTS);
   const empty = Math.max(0, BOOK_SLOTS - stickers.length);
 
   return (
@@ -143,18 +147,18 @@ function ChildHome() {
         <Label k={stage === 3 ? 'pishi_grown' : 'pishi_grow_hint'} className="growth-name" />
       </section>
 
-      <section className="sticker-book" aria-label={tr("Klistermärkesboken", "Sticker book")}>
+      <Link to="/path" className="sticker-book" aria-label={`${tr("Klistermärkesboken", "Sticker book")}: ${won.length} / ${road?.length ?? 35}`}>
         <div className="sticker-book-head">
           <Label k="sticker_book" />
-          <span className="sticker-count">{toPersianDigits(traced.size)} / {toPersianDigits(letters.length || 32)}</span>
+          <span className="sticker-count">{toPersianDigits(won.length)} / {toPersianDigits(road?.length ?? 35)}</span>
         </div>
         <div className="sticker-row">
-          {stickers.map((l, i) => (
-            <span key={l.id} className={`mini-sticker ${COLORS[i % COLORS.length]}`} title={l.name_translit}>{l.char}</span>
+          {stickers.map((s) => (
+            <span key={s.id} className={`mini-sticker ${COLORS[s.index % COLORS.length]}`} title={stopName(s)}>{stopGlyph(s)}</span>
           ))}
           {Array.from({ length: empty }, (_, i) => <span key={`e${i}`} className="mini-sticker empty" aria-hidden="true" />)}
         </div>
-      </section>
+      </Link>
 
       <nav className="learn-row" aria-label={tr("Lär dig", "Learn")}>
         <StickerLink to="/road" className="sticker-card big wide c-purple" aria-label={tr("Bokstavsvägen", "Letter road")}>
@@ -162,27 +166,14 @@ function ChildHome() {
           <svg className="sticker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 21c0-5 12-4 12-9S8 8 8 3" strokeDasharray="2.5 2.5" /><circle cx="8" cy="3" r="1.6" fill="currentColor" /><circle cx="18" cy="12" r="1.6" fill="currentColor" /><circle cx="6" cy="21" r="1.6" fill="currentColor" /></svg>
           <Label k="road" />
         </StickerLink>
-        <StickerLink to="/path" className="sticker-card big c-teal" aria-label={tr("Mitt album", "My album")}>
+        <StickerLink to="/path" className="sticker-card big wide c-teal" aria-label={tr("Mitt album", "My album")}>
           <span className="tape" aria-hidden="true" />
-          <svg className="sticker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18" /><rect x="11" y="7" width="6" height="5" rx="1" transform="rotate(-6 14 9.5)" /><path d="M11 16h6" /></svg>
+          <span className="sticker-glyph" aria-hidden="true">ت</span>
           <Label k="path" />
-        </StickerLink>
-        <StickerLink to="/review" className="sticker-card big c-coral" aria-label={`${tr("Blekta klistermärken", "Faded stickers")}: ${summary?.due_today ?? 0}`}>
-          <span className="tape" aria-hidden="true" />
-          <svg className="sticker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="13" height="13" rx="2" strokeDasharray="3 3" /><path d="M21 12a6 6 0 1 1-1.8-4.3" /><path d="M21 5v4h-4" /></svg>
-          <Label k="review_today" />
-          <span className={`due-badge${(summary?.due_today ?? 0) === 0 ? ' none' : ''}`} data-testid="due-today">
-            {(summary?.due_today ?? 0) > 0 ? toPersianDigits(summary!.due_today) : '✓'}
-          </span>
         </StickerLink>
       </nav>
 
       <nav className="sticker-grid" aria-label={tr("Övningar", "Activities")}>
-        <StickerLink to="/letters" className="sticker-card c-teal">
-          <span className="tape" aria-hidden="true" />
-          <span className="sticker-glyph" aria-hidden="true">ت</span>
-          <Label k="letters" />
-        </StickerLink>
         <StickerLink to="/stories" className="sticker-card c-purple">
           <span className="tape" aria-hidden="true" />
           <svg className="sticker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2z" /><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z" /></svg>

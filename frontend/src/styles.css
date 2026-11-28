@@ -680,3 +680,4 @@ h1.label .fa { font-size: 2.2rem; }
 .plain-stats { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 1.05rem; }
 .plain-stats li { padding: 8px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
 .lesson-letters { font-size: 1.4rem; letter-spacing: 2px; }
+a.sticker-book { display: block; text-decoration: none; color: inherit; }

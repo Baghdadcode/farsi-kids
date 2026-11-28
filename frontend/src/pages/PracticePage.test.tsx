@@ -203,13 +203,12 @@ describe('repetition av vokaltecken', () => {
 });
 
 describe('startsidan', () => {
-  it('visar bokstavsvägen, albumet och antalet blekta klistermärken', async () => {
+  it('visar bokstavsvägen och albumet, men inte blekta klistermärken eller bokstäver', async () => {
     fakeBackend({ summary: summary({ due_today: 3 }) });
     renderApp(<HomePage />);
     expect(await screen.findByRole('link', { name: /Bokstavsvägen/ })).toHaveAttribute('href', '/road');
-    expect(await screen.findByRole('link', { name: /Mitt album/ })).toHaveAttribute('href', '/path');
-    const review = screen.getByRole('link', { name: /Blekta klistermärken/ });
-    expect(review).toHaveAttribute('href', '/review');
-    await waitFor(() => expect(screen.getByTestId('due-today')).toHaveTextContent('۳'));
+    expect(screen.getByRole('link', { name: /Mitt album/ })).toHaveAttribute('href', '/path');
+    expect(screen.queryByRole('link', { name: /Blekta klistermärken/ })).not.toBeInTheDocument();
+    expect(document.querySelector('a[href="/letters"]')).toBeNull();
   });
 });
