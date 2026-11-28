@@ -711,3 +711,8 @@ a.sticker-book { display: block; text-decoration: none; color: inherit; }
   .spark { opacity: 0; }
   .celebrate-timer > span { animation: none; transform: scaleX(1); }
 }
+
+/* Nästa-knappen i övningarna: en pil i stället för text. */
+.btn.next-arrow { align-self: center; width: 96px; height: 72px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 22px; background: var(--teal); color: #fff; border: 3px solid var(--outline); box-shadow: 0 5px 0 var(--outline); animation: pop-in 0.35s cubic-bezier(.3,1.6,.5,1) both; }
+.btn.next-arrow:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--outline); }
+@media (prefers-reduced-motion: reduce) { .btn.next-arrow { animation: none; } }

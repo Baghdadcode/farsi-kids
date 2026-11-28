@@ -139,11 +139,16 @@ function useReading() {
 
 interface Result { right: number; total: number; firstRight: number; wrong: Exercise[] }
 
+/** Pil åt vänster: framåt i en app som läses från höger till vänster. */
+function NextIcon() {
+  return <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5" /><path d="M11 6l-6 6 6 6" /></svg>;
+}
+
 function Session({ exercises, mode, title, back, startStars, reload, road, onRetry }: {
   exercises: Exercise[]; mode: Mode; title: ReactNode; back: string; startStars: number;
   reload: () => Promise<ChildSummary | null>; road: Stop[]; onRetry: () => void;
 }) {
-  const { record, activeChild } = useApp();
+  const { record, activeChild, tr } = useApp();
   const [queue, setQueue] = useState(exercises);
   const [pos, setPos] = useState(0);
   const [answered, setAnswered] = useState<boolean | null>(null);
@@ -209,8 +214,8 @@ function Session({ exercises, mode, title, back, startStars, reload, road, onRet
         {answered === false && <span className="oops"><Label k="try_again" faOnly /></span>}
       </div>
       {answered !== null && (
-        <button className="btn primary big" onClick={() => void next()} autoFocus>
-          <Label k="next" />
+        <button className="btn next-arrow" onClick={() => void next()} autoFocus aria-label={tr("Nästa", "Next")}>
+          <NextIcon />
         </button>
       )}
     </main>
