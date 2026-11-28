@@ -3,12 +3,17 @@ import { useNavigate } from 'react-router-dom';
 import { useApp } from '../lib/app-context';
 import { toPersianDigits } from '../lib/persian';
 import { HELP_LANGUAGES } from '../lib/language';
+import { PishiHead } from './Pishi';
 import type { HelpLanguage } from '../lib/api';
 
-/** Persisk text stort, hjälpspråk litet under (för barn som ännu inte läser). */
-export function Label({ k, as: Tag = 'span', className, faOnly = false }: { k: string; as?: 'span' | 'h1' | 'h2' | 'div'; className?: string; faOnly?: boolean }) {
+/**
+ * Persisk text stort, hjälpspråk litet under (för barn som ännu inte läser).
+ * `helpOnly` visar bara hjälpspråket, t.ex. för frågor som barnet måste förstå.
+ */
+export function Label({ k, as: Tag = 'span', className, faOnly = false, helpOnly = false }: { k: string; as?: 'span' | 'h1' | 'h2' | 'div'; className?: string; faOnly?: boolean; helpOnly?: boolean }) {
   const { t } = useApp();
   const s = t(k);
+  if (helpOnly && s.help) return <Tag className={`label help-only ${className ?? ''}`} dir="ltr">{s.help}</Tag>;
   return (
     <Tag className={`label ${className ?? ''}`}>
       <span className="fa">{s.fa}</span>
@@ -33,7 +38,7 @@ export function TopBar({ back = '/', title, close = false }: { back?: string | n
         <span />
       )}
       <div className="topbar-title">{title}</div>
-      {activeChild ? <span className="avatar" title={activeChild.nickname}>{activeChild.avatar}</span> : <span />}
+      {activeChild ? <span className="avatar" title={activeChild.nickname}><PishiHead size={44} /></span> : <span />}
     </header>
   );
 }

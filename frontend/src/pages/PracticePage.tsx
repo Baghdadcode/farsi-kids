@@ -432,7 +432,7 @@ function GenericChoiceView({ exercise, answered, onAnswer }: { exercise: Extract
 
   return (
     <section className="exercise" aria-label={tr("Övning", "Exercise")}>
-      <Label k={exercise.question} className="question" />
+      <Label k={exercise.question} className="question" helpOnly />
       <div className="prompt-picture">
         {prompt.text && (prompt.persian
           ? <span className="prompt-word" style={{ fontFamily: FONT_FAMILY }}>{prompt.text}</span>
@@ -462,7 +462,7 @@ function TraceView({ exercise, answered, onAnswer }: { exercise: Extract<Exercis
   const ageBand = learningLevel(activeChild?.age_band ?? '6-9');
   return (
     <section className="exercise" aria-label={tr("Övning", "Exercise")}>
-      <Label k="trace_it" className="question" />
+      <Label k="trace_it" className="question" helpOnly />
       <div className="practice-trace">
         <TraceCanvas
           text={exercise.letter.char}
@@ -531,7 +531,7 @@ function SayView({ exercise, answered, onAnswer }: { exercise: Extract<Exercise,
 
   return (
     <section className="exercise" aria-label={tr("Övning", "Exercise")}>
-      <Label k="say_it" className="question" />
+      <Label k="say_it" className="question" helpOnly />
       <div className="prompt-picture">
         <span className="prompt-word" style={{ fontFamily: FONT_FAMILY }}>{reading(exercise.word)}</span>
       </div>
@@ -589,7 +589,7 @@ function ChoiceView({ exercise, answered, onAnswer }: { exercise: ChoiceExercise
 
   return (
     <section className="exercise" aria-label={tr("Övning", "Exercise")}>
-      <Label k={questionKey(exercise)} className="question" />
+      <Label k={questionKey(exercise)} className="question" helpOnly />
       <Prompt exercise={exercise} onPlay={(slow) => void playItem(exercise, slow)} />
       <div className={`options options-${exercise.options.length} ${optionStyle(exercise)}`}>
         {exercise.kind.startsWith('word')
@@ -690,7 +690,7 @@ function SpellView({ exercise, answered, onAnswer }: { exercise: Extract<Exercis
 
   return (
     <section className="exercise" aria-label={tr("Övning", "Exercise")}>
-      <Label k="spell_word" className="question" />
+      <Label k="spell_word" className="question" helpOnly />
       <div className="prompt-picture">
         <ListenButtons small onPlay={(slow) => void playItem(exercise, slow)} />
         <span className="prompt-meaning" dir="ltr">{exercise.word.meaning[helpLanguage]}</span>
