@@ -186,14 +186,6 @@ function ChildHome() {
         </StickerLink>
       </nav>
 
-      {summary && summary.rewards.some((r) => r.earned) && (
-        <section className="reward-strip" aria-label={tr("Belöningar", "Rewards")}>
-          {summary.rewards.filter((r) => r.earned).map((r) => (
-            <span key={r.id} className="reward" title={tr(r.label_sv, r.label_en)}>{r.emoji}</span>
-          ))}
-        </section>
-      )}
-
       <details className="grownups">
         <summary>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
