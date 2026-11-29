@@ -42,7 +42,7 @@ export function HomePage() {
   if (!activeChild) {
     return (
       <main className="page center sticker-page">
-        <WelcomeTitle />
+        <WelcomeTitle faOnly />
         {children.length === 0 ? (
           <>
             <Sv>{tr("Lägg till en profil för dig själv eller ett barn för att börja.", "Add a profile for yourself or a child to get started.")}</Sv>
@@ -59,7 +59,7 @@ export function HomePage() {
                 </button>
               ))}
             </div>
-            <Link className="btn ghost" to="/parent"><Label k="parent" /></Link>
+            <Link className="btn ghost" to="/parent"><Label k="parent" faOnly /></Link>
           </>
         )}
       </main>
@@ -71,7 +71,7 @@ export function HomePage() {
 
 
 /** "فارسی با پیشی" med Pishis namn i en egen färg (som ett klistermärke). */
-function WelcomeTitle() {
+function WelcomeTitle({ faOnly = false }: { faOnly?: boolean }) {
   const { t } = useApp();
   const s = t('welcome_title');
   const [before, after] = s.fa.includes('پیشی') ? s.fa.split('پیشی') : [s.fa, null];
@@ -81,7 +81,7 @@ function WelcomeTitle() {
         {before}
         {after !== null && <><span className="title-sticker">پیشی</span>{after}</>}
       </span>
-      {s.help && <span className="help" dir="ltr">{s.help}</span>}
+      {s.help && !faOnly && <span className="help" dir="ltr">{s.help}</span>}
     </h1>
   );
 }
