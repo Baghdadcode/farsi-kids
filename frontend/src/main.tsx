@@ -10,6 +10,11 @@ import './styles.css';
 import { App } from './App';
 import { AppProvider } from './lib/app-context';
 import { takeOAuthReturn } from './lib/oauth-return';
+import { setSpeechChecker } from './lib/speech-check';
+import { whisperChecker } from './lib/speech-model';
+
+// "Säg ordet" kontrolleras av en taligenkänning som körs på enheten.
+setSpeechChecker(whisperChecker);
 
 // Demoläget (GitHub Pages) har ingen server: en låtsasbackend i webbläsaren svarar i stället.
 if (import.meta.env.VITE_DEMO) (await import('./demo/backend')).installDemoBackend();

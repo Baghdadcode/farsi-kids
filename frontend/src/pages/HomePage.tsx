@@ -8,6 +8,9 @@ import { TapPishi } from '../components/Pishi';
 import { StickerLink } from '../components/StickerLink';
 import { pishiJoy, pishiStage } from '../lib/pishi';
 import { useOutfit } from '../lib/wardrobe';
+import { useRoad } from '../lib/use-road';
+import { roadProgress } from '../lib/road';
+import { stopGlyph, stopName } from './RoadPage';
 
 export function HomePage() {
   const { token, activeChild, children, selectChild, contentError, tr } = useApp();
@@ -39,7 +42,7 @@ export function HomePage() {
   if (!activeChild) {
     return (
       <main className="page center sticker-page">
-        <WelcomeTitle />
+        <WelcomeTitle faOnly />
         {children.length === 0 ? (
           <>
             <Sv>{tr("Lägg till en profil för dig själv eller ett barn för att börja.", "Add a profile for yourself or a child to get started.")}</Sv>
@@ -56,7 +59,7 @@ export function HomePage() {
                 </button>
               ))}
             </div>
-            <Link className="btn ghost" to="/parent"><Label k="parent" /></Link>
+            <Link className="btn ghost" to="/parent"><Label k="parent" faOnly /></Link>
           </>
         )}
       </main>
@@ -68,7 +71,7 @@ export function HomePage() {
 
 
 /** "فارسی با پیشی" med Pishis namn i en egen färg (som ett klistermärke). */
-function WelcomeTitle() {
+function WelcomeTitle({ faOnly = false }: { faOnly?: boolean }) {
   const { t } = useApp();
   const s = t('welcome_title');
   const [before, after] = s.fa.includes('پیشی') ? s.fa.split('پیشی') : [s.fa, null];
@@ -78,7 +81,7 @@ function WelcomeTitle() {
         {before}
         {after !== null && <><span className="title-sticker">پیشی</span>{after}</>}
       </span>
-      {s.help && <span className="help" dir="ltr">{s.help}</span>}
+      {s.help && !faOnly && <span className="help" dir="ltr">{s.help}</span>}
     </h1>
   );
 }
@@ -100,23 +103,23 @@ function WelcomeStickers() {
 const BOOK_SLOTS = 7;
 
 function ChildHome() {
-  const { api, activeChild, selectChild, alphabet, t, tr } = useApp();
+  const { api, activeChild, selectChild, t, tr } = useApp();
   const [summary, setSummary] = useState<ChildSummary | null>(null);
   useEffect(() => {
     if (activeChild) api.summary(activeChild.id, localDate()).then(setSummary).catch(() => setSummary(null));
   }, [api, activeChild]);
   const [outfit] = useOutfit(activeChild?.id, summary?.stars ?? 0);
+  const road = useRoad();
   if (!activeChild) return null;
-  const older = activeChild.age_band !== '6-9';
   const greeting = t('pishi_greeting');
   const longest = Math.max(summary?.streak.longest ?? 0, summary?.streak.current ?? 0);
   const stage = pishiStage(longest);
   const joy = pishiJoy(summary?.streak.current ?? 0, summary?.streak.active_today ?? false);
 
-  // Klistermärkesboken: varje spårad bokstav blir ett klistermärke (de senaste i alfabetsordning).
-  const traced = new Set(summary?.letters_traced ?? []);
-  const letters = alphabet?.letters ?? [];
-  const stickers = letters.filter((l) => traced.has(l.id)).slice(-BOOK_SLOTS);
+  // Klistermärkesboken: klistermärkena barnet vunnit på bokstavsvägen (de senaste).
+  const progress = road ? roadProgress(road, summary) : [];
+  const won = (road ?? []).filter((_, i) => progress[i].state === 'passed');
+  const stickers = won.slice(-BOOK_SLOTS);
   const empty = Math.max(0, BOOK_SLOTS - stickers.length);
 
   return (
@@ -144,56 +147,44 @@ function ChildHome() {
         <Label k={stage === 3 ? 'pishi_grown' : 'pishi_grow_hint'} className="growth-name" />
       </section>
 
-      <section className="sticker-book" aria-label={tr("Klistermärkesboken", "Sticker book")}>
+      <Link to="/path" className="sticker-book" aria-label={`${tr("Klistermärkesboken", "Sticker book")}: ${won.length} / ${road?.length ?? 35}`}>
         <div className="sticker-book-head">
           <Label k="sticker_book" />
-          <span className="sticker-count">{toPersianDigits(traced.size)} / {toPersianDigits(letters.length || 32)}</span>
+          <span className="sticker-count">{toPersianDigits(won.length)} / {toPersianDigits(road?.length ?? 35)}</span>
         </div>
         <div className="sticker-row">
-          {stickers.map((l, i) => (
-            <span key={l.id} className={`mini-sticker ${COLORS[i % COLORS.length]}`} title={l.name_translit}>{l.char}</span>
+          {stickers.map((s) => (
+            <span key={s.id} className={`mini-sticker ${COLORS[s.index % COLORS.length]}`} title={stopName(s)}>{stopGlyph(s)}</span>
           ))}
           {Array.from({ length: empty }, (_, i) => <span key={`e${i}`} className="mini-sticker empty" aria-hidden="true" />)}
         </div>
-      </section>
+      </Link>
 
-      <nav className="sticker-grid" aria-label={tr("Övningar", "Activities")}>
-        <StickerLink to="/letters" className="sticker-card c-teal">
+      <nav className="learn-row" aria-label={tr("Lär dig", "Learn")}>
+        <StickerLink to="/road" className="sticker-card big wide c-purple" aria-label={tr("Bokstavsvägen", "Letter road")}>
+          <span className="tape" aria-hidden="true" />
+          <svg className="sticker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 21c0-5 12-4 12-9S8 8 8 3" strokeDasharray="2.5 2.5" /><circle cx="8" cy="3" r="1.6" fill="currentColor" /><circle cx="18" cy="12" r="1.6" fill="currentColor" /><circle cx="6" cy="21" r="1.6" fill="currentColor" /></svg>
+          <Label k="road" />
+        </StickerLink>
+        <StickerLink to="/path" className="sticker-card big wide c-teal" aria-label={tr("Mitt album", "My album")}>
           <span className="tape" aria-hidden="true" />
           <span className="sticker-glyph" aria-hidden="true">ت</span>
-          <Label k="letters" />
+          <Label k="path" />
         </StickerLink>
-        <StickerLink to="/words" className="sticker-card c-coral">
-          <span className="tape" aria-hidden="true" />
-          <svg className="sticker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /></svg>
-          <Label k="words" />
-        </StickerLink>
+      </nav>
+
+      <nav className="sticker-grid" aria-label={tr("Övningar", "Activities")}>
         <StickerLink to="/stories" className="sticker-card c-purple">
           <span className="tape" aria-hidden="true" />
           <svg className="sticker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2z" /><path d="M22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z" /></svg>
           <Label k="stories" />
         </StickerLink>
-        {older && (
-          <StickerLink to="/build" className="sticker-card c-blue">
-            <span className="tape" aria-hidden="true" />
-            <span className="sticker-glyph small" aria-hidden="true">کلم</span>
-            <Label k="build" />
-          </StickerLink>
-        )}
         <StickerLink to="/wardrobe" className="sticker-card c-yellow">
           <span className="tape" aria-hidden="true" />
           <svg className="sticker-icon" viewBox="0 0 120 120" aria-hidden="true"><g transform="rotate(-12 60 60)"><path d="M18 80 Q20 14 62 16 Q102 18 102 80 Z" fill="#d8323a" /><rect x="10" y="74" width="100" height="18" rx="9" fill="#a8222a" /></g></svg>
           <Label k="wardrobe" />
         </StickerLink>
       </nav>
-
-      {summary && summary.rewards.some((r) => r.earned) && (
-        <section className="reward-strip" aria-label={tr("Belöningar", "Rewards")}>
-          {summary.rewards.filter((r) => r.earned).map((r) => (
-            <span key={r.id} className="reward" title={tr(r.label_sv, r.label_en)}>{r.emoji}</span>
-          ))}
-        </section>
-      )}
 
       <details className="grownups">
         <summary>

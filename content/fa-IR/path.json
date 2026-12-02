@@ -1,0 +1,17 @@
+{
+  "language": "fa-IR",
+  "_comment": "Lärstigen: bokstäverna i undervisningsordning (vanliga och lätta former först, ungefär som i iranska läseböcker), inte i alfabetisk ordning. Varje enhet introducerar några nya bokstäver; appen lägger själv till de ord från ordlistan som går att läsa med bokstäverna barnet redan lärt sig. Ordningen är ett förslag som bör granskas av en modersmålslärare.",
+  "review": "needs_review",
+  "units": [
+    { "id": "u1", "emoji": "🐾", "letters": ["alef", "be", "dal", "mim"] },
+    { "id": "u2", "emoji": "🍞", "letters": ["nun", "re", "sin"] },
+    { "id": "u3", "emoji": "🧒", "letters": ["ye", "te", "ze"] },
+    { "id": "u4", "emoji": "🥛", "letters": ["shin", "vav", "pe"] },
+    { "id": "u5", "emoji": "🌸", "letters": ["gaf", "kaf", "lam"] },
+    { "id": "u6", "emoji": "🏠", "letters": ["khe", "he", "fe"] },
+    { "id": "u7", "emoji": "🍵", "letters": ["jim", "che", "ghaf"] },
+    { "id": "u8", "emoji": "👨‍👦", "letters": ["eyn", "gheyn", "he-jimi"] },
+    { "id": "u9", "emoji": "🦚", "letters": ["sad", "ta", "zhe"] },
+    { "id": "u10", "emoji": "🏆", "letters": ["se", "zal", "zad", "za"] }
+  ]
+}

@@ -36,3 +36,23 @@ describe('ljudkälla', () => {
     expect(pickLocalPersianVoice([{ lang: 'fa', name: 'F', localService: true }])?.name).toBe('F');
   });
 });
+
+describe('långsam uppspelning', () => {
+  it('sätter uppspelningshastigheten och behåller tonhöjden', async () => {
+    const { playUrl, SLOW_RATE } = await import('./audio');
+    const created: { playbackRate: number; preservesPitch?: boolean }[] = [];
+    const { vi } = await import('vitest');
+    vi.stubGlobal('Audio', vi.fn(function (this: { playbackRate: number; play: () => Promise<void>; pause: () => void }) {
+      this.playbackRate = 1;
+      this.play = () => Promise.resolve();
+      this.pause = () => undefined;
+      created.push(this);
+    }));
+    await playUrl('blob:x', SLOW_RATE);
+    expect(created[0].playbackRate).toBe(SLOW_RATE);
+    expect(created[0].preservesPitch).toBe(true);
+    await playUrl('blob:y');
+    expect(created[1].playbackRate).toBe(1);
+    vi.unstubAllGlobals();
+  });
+});

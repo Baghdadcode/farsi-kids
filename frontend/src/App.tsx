@@ -7,6 +7,9 @@ import { FamilyPage } from './pages/FamilyPage';
 import { BuildPage } from './pages/BuildPage';
 import { StoriesPage, StoryPage } from './pages/StoriesPage';
 import { WardrobePage } from './pages/WardrobePage';
+import { PathPage } from './pages/PathPage';
+import { RoadPage, StopPage } from './pages/RoadPage';
+import { PracticePage } from './pages/PracticePage';
 
 export function App() {
   return (
@@ -19,6 +22,12 @@ export function App() {
       <Route path="/stories" element={<StoriesPage />} />
       <Route path="/stories/:id" element={<StoryPage />} />
       <Route path="/wardrobe" element={<WardrobePage />} />
+      <Route path="/path" element={<PathPage />} />
+      <Route path="/road" element={<RoadPage />} />
+      <Route path="/road/:stopId" element={<StopPage />} />
+      <Route path="/road/:stopId/lesson/:n" element={<PracticePage />} />
+      <Route path="/road/:stopId/test" element={<PracticePage test />} />
+      <Route path="/review" element={<PracticePage />} />
       <Route path="/family" element={<FamilyPage />} />
       <Route path="/parent" element={<ParentPage />} />
       <Route path="*" element={<HomePage />} />

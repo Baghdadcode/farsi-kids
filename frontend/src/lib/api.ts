@@ -28,6 +28,8 @@ export interface Word {
   id: string;
   category: string;
   word: string;
+  /** Ordet med vokaltecken för nybörjare (samma bokstäver). */
+  vowelled?: string;
   translit: string;
   meaning: Translations;
   emoji: string;
@@ -65,6 +67,21 @@ export interface Story {
   review: string;
 }
 export interface StoryList { language: string; stories: Story[] }
+
+/** En enhet på lärstigen (content/<språk>/path.json). */
+export interface PathUnit { id: string; emoji: string; letters: string[] }
+export interface LearningPath { language: string; review: string; units: PathUnit[] }
+
+/** Hur väl barnet minns en bokstav eller ett ord (Leitner-låda 0–5). */
+export interface MemoryItem {
+  item_id: string;
+  level: number;
+  /** YYYY-MM-DD: när saken ska repeteras. */
+  due: string;
+  last_seen: string;
+  correct: number;
+  wrong: number;
+}
 
 export interface UiStrings {
   review: Record<string, string>;
@@ -114,9 +131,18 @@ export interface ChildSummary {
   letters_traced: string[];
   words_heard: string[];
   words_built: string[];
+  words_spoken: string[];
   total_events: number;
   last_14_days: { date: string; count: number }[];
+  memory: MemoryItem[];
+  due_today: number;
+  mastered: number;
+  /** Klara lektioner på bokstavsvägen (`alef:1`). */
+  lessons_done: string[];
+  /** Bästa resultat på varje sluttest. */
+  tests: TestResult[];
 }
+export interface TestResult { stop: string; best: number; passed: boolean }
 export interface Recording {
   id: string;
   language_code: string;
@@ -127,7 +153,7 @@ export interface Recording {
   mime_type: string;
   created_at: string;
 }
-export type EventKind = 'letter_traced' | 'word_heard' | 'word_built' | 'sentence_built' | 'story_read';
+export type EventKind = 'letter_traced' | 'word_heard' | 'word_built' | 'sentence_built' | 'story_read' | 'recall' | 'word_spoken' | 'lesson_done' | 'test_done';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -175,6 +201,7 @@ export class Api {
   ui = () => this.request<UiStrings>('GET', '/api/v1/content/ui');
   sentences = (lang = 'fa-IR') => this.request<SentenceList>('GET', `/api/v1/content/${lang}/sentences`);
   stories = (lang = 'fa-IR') => this.request<StoryList>('GET', `/api/v1/content/${lang}/stories`);
+  path = (lang = 'fa-IR') => this.request<LearningPath>('GET', `/api/v1/content/${lang}/path`);
   contentAudioUrl = (lang: string, file: string) => `${this.base}/api/v1/content/${lang}/audio/${encodeURIComponent(file)}`;
 
   // Konto

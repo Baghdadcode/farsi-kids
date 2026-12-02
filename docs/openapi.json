@@ -957,6 +957,48 @@
         }
       }
     },
+    "/api/v1/content/{lang}/path": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Lärstigen: bokstäverna i undervisningsordning, i enheter.",
+        "operationId": "path",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "fa-IR"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearningPath"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/content/{lang}/sentences": {
       "get": {
         "tags": [
@@ -1430,12 +1472,24 @@
           "letters_traced",
           "words_heard",
           "words_built",
+          "words_spoken",
           "total_events",
-          "last_14_days"
+          "last_14_days",
+          "memory",
+          "due_today",
+          "mastered",
+          "lessons_done",
+          "tests"
         ],
         "properties": {
           "child": {
             "$ref": "#/components/schemas/Child"
+          },
+          "due_today": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Antal saker som ska repeteras i dag (eller tidigare).",
+            "minimum": 0
           },
           "last_14_days": {
             "type": "array",
@@ -1444,12 +1498,32 @@
             },
             "description": "Antal övningar per dag de senaste 14 dagarna (äldst först)."
           },
+          "lessons_done": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Klara lektioner på bokstavsvägen (`alef:1`, `zebar:2`)."
+          },
           "letters_traced": {
             "type": "array",
             "items": {
               "type": "string"
             },
             "description": "Bokstavs-id:n som spårats (t.ex. `alef`)."
+          },
+          "mastered": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Antal saker som sitter (låda 3 eller högre).",
+            "minimum": 0
+          },
+          "memory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemoryItem"
+            },
+            "description": "Hur väl barnet minns varje bokstav och ord det övat i minnesövningar."
           },
           "rewards": {
             "type": "array",
@@ -1464,6 +1538,13 @@
           },
           "streak": {
             "$ref": "#/components/schemas/Streak"
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TestResult"
+            },
+            "description": "Bästa resultat på varje sluttest som barnet gjort."
           },
           "total_events": {
             "type": "integer",
@@ -1481,6 +1562,13 @@
               "type": "string"
             },
             "description": "Ord-id:n som lyssnats på."
+          },
+          "words_spoken": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ord som barnet sagt högt (säg och jämför, eller till någon hemma)."
           }
         }
       },
@@ -1745,6 +1833,28 @@
           }
         }
       },
+      "LearningPath": {
+        "type": "object",
+        "description": "Lärstigen: bokstäverna i undervisningsordning, uppdelade i enheter.",
+        "required": [
+          "language",
+          "units"
+        ],
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "review": {
+            "type": "string"
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PathUnit"
+            }
+          }
+        }
+      },
       "Letter": {
         "type": "object",
         "required": [
@@ -1802,6 +1912,49 @@
           },
           "password": {
             "type": "string"
+          }
+        }
+      },
+      "MemoryItem": {
+        "type": "object",
+        "required": [
+          "item_id",
+          "level",
+          "due",
+          "last_seen",
+          "correct",
+          "wrong"
+        ],
+        "properties": {
+          "correct": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "due": {
+            "type": "string",
+            "format": "date",
+            "description": "När saken ska repeteras (barnets lokala datum)."
+          },
+          "item_id": {
+            "type": "string",
+            "description": "T.ex. `letter:be` eller `word:maman`."
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date",
+            "description": "Senaste dagen barnet svarade på saken."
+          },
+          "level": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Låda 0–5. 0 = övas men inte rätt än, 1 = rätt en gång, 3 eller mer = sitter.",
+            "minimum": 0
+          },
+          "wrong": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -1869,6 +2022,30 @@
           }
         }
       },
+      "PathUnit": {
+        "type": "object",
+        "description": "En enhet på lärstigen: några nya bokstäver. Orden som går att läsa med dem\n(och bokstäverna från tidigare enheter) räknas fram av appen.",
+        "required": [
+          "id",
+          "emoji",
+          "letters"
+        ],
+        "properties": {
+          "emoji": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "letters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Bokstavs-id:n i den ordning de lärs ut."
+          }
+        }
+      },
       "PinRequest": {
         "type": "object",
         "required": [
@@ -1902,7 +2079,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`letter_traced`, `word_heard`, `word_built`, `sentence_built` eller `story_read`."
+            "description": "`letter_traced`, `word_heard`, `word_built`, `sentence_built`, `story_read` eller\n`recall` (ett svar i en minnesövning: `score` 100 = rätt, 0 = fel) eller\n`word_spoken` (barnet sa ordet högt; rösten sparas inte),\n`lesson_done` (en lektion på bokstavsvägen, `lesson:<stopp>:<n>`) eller\n`test_done` (ett sluttest, `test:<stopp>`, `score` = procent rätt)."
           },
           "local_date": {
             "type": "string",
@@ -2297,6 +2474,29 @@
           }
         }
       },
+      "TestResult": {
+        "type": "object",
+        "required": [
+          "stop",
+          "best",
+          "passed"
+        ],
+        "properties": {
+          "best": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Bästa resultat i procent."
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "Klarat (minst 18 av 20), och klistermärket är barnets."
+          },
+          "stop": {
+            "type": "string",
+            "description": "Stoppet på vägen (bokstavs- eller vokaltecken-id)."
+          }
+        }
+      },
       "Translations": {
         "type": "object",
         "required": [
@@ -2401,6 +2601,13 @@
           },
           "translit": {
             "type": "string"
+          },
+          "vowelled": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Ordet med vokaltecken (zebar, zir, pish, tashdid) för nybörjare. Samma bokstäver som `word`."
           },
           "word": {
             "type": "string"

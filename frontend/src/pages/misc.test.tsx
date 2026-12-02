@@ -46,14 +46,14 @@ describe('startsidan', () => {
     fakeBackend();
     renderApp(<HomePage />, { childId: null });
     await userEvent.click(await screen.findByRole('button', { name: /Sara/ }));
-    expect(await screen.findByRole('link', { name: /حروف الفبا/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Mitt album/ })).toBeInTheDocument();
     expect(localStorage.getItem('farsi.child')).toBe('c1');
   });
 
   it('hämtar innehållet bara en gång (ingen omladdningsloop)', async () => {
     const backend = fakeBackend();
     renderApp(<HomePage />);
-    await screen.findByRole('link', { name: /حروف الفبا/ });
+    await screen.findByRole('link', { name: /Mitt album/ });
     await new Promise((r) => setTimeout(r, 100));
     expect(backend.calls.filter((c) => c.path === '/api/v1/content/fa-IR/alphabet')).toHaveLength(1);
     expect(backend.calls.filter((c) => c.path === '/api/v1/account')).toHaveLength(1);
@@ -62,7 +62,7 @@ describe('startsidan', () => {
   it('lägger förälder och släktläge bakom "för vuxna" i stället för bland barnens rutor', async () => {
     fakeBackend();
     renderApp(<HomePage />);
-    await screen.findByRole('link', { name: /حروف الفبا/ });
+    await screen.findByRole('link', { name: /Mitt album/ });
     const nav = screen.getByRole('navigation', { name: 'Övningar' });
     expect(nav.querySelector('a[href="/parent"]')).toBeNull();
     expect(nav.querySelector('a[href="/family"]')).toBeNull();
@@ -75,7 +75,7 @@ describe('startsidan', () => {
     // Ingen serie alls (standardsvaret har en serie, och då berodde testet på om svaret hann komma).
     fakeBackend({ summary: summary({ streak: { current: 0, longest: 0, active_today: false } }) });
     const { unmount } = renderApp(<HomePage />);
-    await screen.findByRole('link', { name: /حروف الفبا/ });
+    await screen.findByRole('link', { name: /Mitt album/ });
     await waitFor(() => expect(screen.getByTestId('pishi-growth')).toHaveAttribute('data-stage', '0'));
     unmount();
     fakeBackend({ summary: summary({ streak: { current: 7, longest: 9, active_today: true } }) });
@@ -83,15 +83,12 @@ describe('startsidan', () => {
     await waitFor(() => expect(screen.getByTestId('pishi-growth')).toHaveAttribute('data-stage', '3'));
   });
 
-  it('visar ordbygge bara för 10–15', async () => {
-    fakeBackend();
-    const { unmount } = renderApp(<HomePage />);
-    await screen.findByRole('link', { name: /حروف الفبا/ });
-    expect(screen.queryByRole('link', { name: /کلمه‌سازی/ })).not.toBeInTheDocument();
-    unmount();
+  it('visar inte ordlistan och ordbygget (de ingår i lektionerna)', async () => {
     fakeBackend({ children: [child('10-15')] });
     renderApp(<HomePage />);
-    expect(await screen.findByRole('link', { name: /کلمه‌سازی/ })).toBeInTheDocument();
+    await screen.findByRole('link', { name: /Mitt album/ });
+    expect(screen.queryByRole('link', { name: /کلمه‌سازی/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Ord från hemmet/ })).not.toBeInTheDocument();
   });
 });
 

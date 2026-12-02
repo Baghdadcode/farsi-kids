@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Api, type Alphabet, type Child, type EventKind, type HelpLanguage, type Parent, type Recording, type Sentence, type Story, type UiStrings, type WordList } from './api';
-import { availableVoices, chooseSource, playUrl, speak, type AudioSource } from './audio';
+import { Api, type Alphabet, type LearningPath, type Child, type EventKind, type HelpLanguage, type Parent, type Recording, type Sentence, type Story, type UiStrings, type WordList } from './api';
+import { availableVoices, chooseSource, playUrl, SLOW_RATE, speak, type AudioSource } from './audio';
 import { localDate } from './persian';
 import { deviceLanguage, isHelpLanguage } from './language';
 import type { OAuthReturn } from './oauth-return';
@@ -34,6 +34,8 @@ export interface AppContextValue {
   activeChild: Child | null;
   alphabet: Alphabet | null;
   words: WordList | null;
+  /** Lärstigen (bokstäver i undervisningsordning). */
+  path: LearningPath | null;
   ui: UiStrings | null;
   sentences: Sentence[];
   stories: Story[];
@@ -59,7 +61,8 @@ export interface AppContextValue {
   reloadRecordings: () => Promise<void>;
   setHelpLanguage: (l: HelpLanguage) => Promise<void>;
   record: (kind: EventKind, itemId: string, score?: number) => Promise<void>;
-  play: (itemId: string, text: string, contentAudio: string | null) => Promise<AudioSource>;
+  /** Spelar ett ord eller en bokstav; `slow` spelar långsammare. */
+  play: (itemId: string, text: string, contentAudio: string | null, opts?: { slow?: boolean }) => Promise<AudioSource>;
 }
 
 const Ctx = createContext<AppContextValue | null>(null);
@@ -84,6 +87,7 @@ export function AppProvider({ children: kids, api: baseApi = DEFAULT_API, oauthR
   const [alphabet, setAlphabet] = useState<Alphabet | null>(null);
   const [words, setWords] = useState<WordList | null>(null);
   const [ui, setUi] = useState<UiStrings | null>(null);
+  const [path, setPath] = useState<LearningPath | null>(null);
   const [sentences, setSentences] = useState<Sentence[]>([]);
   const [stories, setStories] = useState<Story[]>([]);
   const [contentError, setContentError] = useState<string | null>(null);
@@ -105,6 +109,7 @@ export function AppProvider({ children: kids, api: baseApi = DEFAULT_API, oauthR
     // Meningar och sagor är valfria: saknas de visas en "kommer snart"-sida.
     api.sentences(lang).then((s) => setSentences(s.sentences)).catch(() => setSentences([]));
     api.stories(lang).then((s) => setStories(s.stories)).catch(() => setStories([]));
+    api.path(lang).then(setPath).catch(() => setPath(null));
     // Innehållet är publikt och oberoende av inloggning, så det laddas bara en gång.
   }, [baseApi]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -210,7 +215,8 @@ export function AppProvider({ children: kids, api: baseApi = DEFAULT_API, oauthR
   );
 
   const play = useCallback(
-    async (itemId: string, text: string, contentAudio: string | null): Promise<AudioSource> => {
+    async (itemId: string, text: string, contentAudio: string | null, opts?: { slow?: boolean }): Promise<AudioSource> => {
+      const rate = opts?.slow ? SLOW_RATE : 1;
       const source = chooseSource({
         recordings: recordings.filter((r) => r.item_id === itemId),
         contentAudioUrl: contentAudio ? api.contentAudioUrl(lang, contentAudio) : null,
@@ -221,11 +227,11 @@ export function AppProvider({ children: kids, api: baseApi = DEFAULT_API, oauthR
         if (source.kind === 'recording') {
           const blob = await api.recordingBlob(source.recordingId);
           const url = URL.createObjectURL(blob);
-          await playUrl(url);
+          await playUrl(url, rate);
         } else if (source.kind === 'content') {
-          await playUrl(source.url);
+          await playUrl(source.url, rate);
         } else if (source.kind === 'tts') {
-          speak(source.text, source.voiceName);
+          speak(source.text, source.voiceName, opts?.slow ? 0.55 : 0.8);
         }
       } catch (e) {
         console.warn('Uppspelning misslyckades', e);
@@ -236,7 +242,7 @@ export function AppProvider({ children: kids, api: baseApi = DEFAULT_API, oauthR
   );
 
   const value: AppContextValue = {
-    api, token, parent, children: childList, activeChild, alphabet, words, ui, sentences, stories, helpLanguage, contentError,
+    api, token, parent, children: childList, activeChild, alphabet, words, path, ui, sentences, stories, helpLanguage, contentError,
     setParent, parentUnlocked, oauthError, clearOAuthError: () => setOAuthError(null), recordings, t, tr, signIn, signOut, forgetAccount, unlockParent,
     lockParent: () => setParentUnlocked(false), selectChild, reloadChildren, reloadRecordings, setHelpLanguage, record, play,
   };

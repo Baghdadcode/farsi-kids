@@ -37,15 +37,15 @@ describe('förälderns vy', () => {
     expect(backend.calls.find((c) => c.path === '/api/v1/auth/verify')?.body).toEqual({ password: 'hemligt-losen' });
   });
 
-  it('visar framsteg med persiska siffror: 8 bokstäver, 20 ord, serie', async () => {
-    fakeBackend({ summary: summary() });
+  it('visar framsteg i klartext: klistermärken, bokstäver, serie', async () => {
+    fakeBackend({ summary: summary({ tests: [{ stop: 'alef', best: 90, passed: true }] }) });
     renderApp(<ParentPage />, { route: '/parent', path: '/parent' });
     await userEvent.type(await screen.findByLabelText('Lösenord'), 'x');
     await userEvent.click(screen.getByRole('button', { name: 'Öppna' }));
-    expect(await screen.findByTestId('letters')).toHaveTextContent('۸ / ۳۲');
-    expect(screen.getByTestId('words')).toHaveTextContent('۲۰ / ۲۰');
-    expect(screen.getByTestId('streak')).toHaveTextContent('۳');
-    expect(screen.getByText('8 bokstäver').closest('li')).toHaveClass('earned');
+    expect(await screen.findByTestId('letters')).toHaveTextContent('Spårade bokstäver: 8 av 32');
+    expect(screen.getByTestId('stickers')).toHaveTextContent('Klistermärken: 1 av 35');
+    expect(screen.getByTestId('streak')).toHaveTextContent('Dagar i rad: 3');
+    expect(document.querySelector('.bars')).toBeNull();
   });
 
   it('kräver målsmans samtycke när ett barn läggs till', async () => {

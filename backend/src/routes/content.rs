@@ -1,4 +1,4 @@
-use crate::content::{Alphabet, LanguagesFile, SentenceList, StoryList, UiStrings, WordList};
+use crate::content::{Alphabet, LanguagesFile, LearningPath, SentenceList, StoryList, UiStrings, WordList};
 use crate::error::{ApiError, ApiResult};
 use crate::AppState;
 use axum::extract::{Path, State};
@@ -44,6 +44,13 @@ pub async fn sentences(State(state): State<AppState>, Path(lang): Path<String>) 
     responses((status = 200, body = StoryList), (status = 404, body = crate::error::ErrorBody)))]
 pub async fn stories(State(state): State<AppState>, Path(lang): Path<String>) -> ApiResult<Json<StoryList>> {
     state.content.language(&lang).map(|l| Json(l.stories.clone())).ok_or_else(ApiError::not_found)
+}
+
+/// Lärstigen: bokstäverna i undervisningsordning, i enheter.
+#[utoipa::path(get, path = "/api/v1/content/{lang}/path", tag = "content", params(("lang" = String, Path, example = "fa-IR")),
+    responses((status = 200, body = LearningPath), (status = 404, body = crate::error::ErrorBody)))]
+pub async fn path(State(state): State<AppState>, Path(lang): Path<String>) -> ApiResult<Json<LearningPath>> {
+    state.content.language(&lang).map(|l| Json(l.path.clone())).ok_or_else(ApiError::not_found)
 }
 
 pub fn safe_audio_name(name: &str) -> bool {
