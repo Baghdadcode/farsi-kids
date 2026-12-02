@@ -10,15 +10,16 @@ export const SPEECH_MODEL = 'onnx-community/whisper-base';
 
 env.allowRemoteModels = false;
 env.allowLocalModels = true;
-env.localModelPath = '/models/';
+// BASE_URL: appen kan ligga i en undermapp (demon på GitHub Pages).
+env.localModelPath = `${import.meta.env.BASE_URL}models/`;
 // transformers pekar onnxruntime-filerna mot ett CDN; vi byter till appens egna kopior.
 const onnx = env.backends.onnx as { wasm?: { wasmPaths?: string | Record<string, string> } };
 if (onnx.wasm) {
   const paths = onnx.wasm.wasmPaths;
-  const local = (url: string) => `/ort/${url.split('/').pop()}`;
+  const local = (url: string) => `${import.meta.env.BASE_URL}ort/${url.split('/').pop()}`;
   onnx.wasm.wasmPaths = paths && typeof paths === 'object'
     ? Object.fromEntries(Object.entries(paths).map(([k, v]) => [k, local(v)]))
-    : '/ort/';
+    : `${import.meta.env.BASE_URL}ort/`;
 }
 
 type Transcriber = (audio: Float32Array, options: Record<string, unknown>) => Promise<{ text: string } | { text: string }[]>;

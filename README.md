@@ -58,6 +58,12 @@ cd frontend && npm run speech-model   # SPEECH_MODEL=onnx-community/whisper-tiny
 
 Saknas modellen fungerar appen ändå, men ett sagt ord räknas då bara som "sagt" utan rätt eller fel. Första gången laddas modellen medan barnet gör de andra övningarna; sedan ligger den i webbläsarens cache.
 
+## Demo på GitHub Pages
+
+För att visa appen utan server finns ett demobygge: en låtsasbackend i webbläsaren (`frontend/src/demo/backend.ts`) svarar på appens anrop, och konton, profiler och framsteg sparas bara i besökarens webbläsare. Vilken e-post som helst och ett lösenord på minst 10 tecken fungerar. Släktlägets inspelningar försvinner när sidan laddas om.
+
+Arbetsflödet `.github/workflows/pages.yml` bygger demon och lägger ut den vid varje push till `main`. Första gången: välj **Settings → Pages → Source: GitHub Actions** i repot. Bygga lokalt: `cd frontend && BASE_PATH=/farsi-kids/ npm run build:demo`.
+
 ## Tester
 
 ```bash
