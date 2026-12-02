@@ -11,11 +11,14 @@ import { App } from './App';
 import { AppProvider } from './lib/app-context';
 import { takeOAuthReturn } from './lib/oauth-return';
 
+// Demoläget (GitHub Pages) har ingen server: en låtsasbackend i webbläsaren svarar i stället.
+if (import.meta.env.VITE_DEMO) (await import('./demo/backend')).installDemoBackend();
+
 const oauthReturn = takeOAuthReturn();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <AppProvider oauthReturn={oauthReturn}>
         <App />
       </AppProvider>

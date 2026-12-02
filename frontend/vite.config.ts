@@ -4,8 +4,12 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const backend = process.env.BACKEND_URL ?? 'http://localhost:8000';
+// Demobygget för GitHub Pages ligger under /<repo>/ (se npm run build:demo).
+const base = process.env.BASE_PATH ?? '/';
 
 export default defineConfig({
+  base,
+  build: { target: 'es2022' },
   plugins: [
     react(),
     VitePWA({
@@ -17,7 +21,8 @@ export default defineConfig({
         description: 'Lär dig läsa och skriva persiska',
         lang: 'fa',
         dir: 'rtl',
-        start_url: '/',
+        start_url: base,
+        scope: base,
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#fbf7ee',
@@ -29,6 +34,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+        navigateFallback: `${base}index.html`,
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
