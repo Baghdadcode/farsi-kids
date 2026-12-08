@@ -6,14 +6,14 @@ pub mod oauth;
 pub mod routes;
 
 use axum::extract::DefaultBodyLimit;
-use axum::routing::{delete, get, patch, post, put};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use sqlx::PgPool;
 use std::sync::Arc;
 use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa::{Modify, OpenApi};
 
-/// Version av villkor/samtyckestext som föräldern godkänner.
+/// Version av villkor/samtyckestext som godkänns när kontot skapas.
 pub const CONSENT_VERSION: &str = "2026-11-v1";
 
 #[derive(Clone)]
@@ -47,14 +47,13 @@ impl Modify for BearerAuth {
 #[derive(OpenApi)]
 #[openapi(
     info(title = "Farsi för barn – API", version = "0.1.0",
-        description = "REST/JSON-API för en app som lär barn (6–15 år) att läsa och skriva persiska. Vuxna (13+) har konton, med lösenord eller Google/Apple; barn har profiler utan inloggning."),
+        description = "REST/JSON-API för en app som lär barn och vuxna att läsa och skriva persiska. Ett konto per person, med lösenord eller Google/Apple; under 13 år krävs vårdnadshavarens samtycke."),
     paths(
         health,
-        routes::account::register, routes::account::login, routes::account::logout, routes::account::verify,
+        routes::account::register, routes::account::login, routes::account::logout,
         routes::oauth::providers, routes::oauth::start, routes::oauth::callback_get, routes::oauth::callback_post,
-        routes::account::get_account, routes::account::update_account, routes::account::delete_account, routes::account::export_account, routes::account::set_pin,
-        routes::children::list, routes::children::create, routes::children::update, routes::children::delete,
-        routes::children::record_event, routes::children::summary,
+        routes::account::get_account, routes::account::update_account, routes::account::delete_account, routes::account::export_account,
+        routes::progress::record_event, routes::progress::summary,
         routes::recordings::list, routes::recordings::upload, routes::recordings::audio, routes::recordings::delete,
         routes::content::languages, routes::content::ui, routes::content::alphabet, routes::content::words, routes::content::sentences, routes::content::stories, routes::content::path, routes::content::audio,
     ),
@@ -62,7 +61,6 @@ impl Modify for BearerAuth {
     tags(
         (name = "auth", description = "Inloggning (lösenord, Google, Apple)"),
         (name = "account", description = "Konto, export och radering (GDPR)"),
-        (name = "children", description = "Barnprofiler"),
         (name = "progress", description = "Framsteg, serier och belöningar"),
         (name = "family", description = "Släktläge: inspelningar"),
         (name = "content", description = "Läromedel (från /content)"),
@@ -83,22 +81,18 @@ pub async fn health(axum::extract::State(state): axum::extract::State<AppState>)
 }
 
 pub fn router(state: AppState) -> Router {
-    use routes::{account, children, content, oauth, recordings};
+    use routes::{account, content, oauth, progress, recordings};
     let api = Router::new()
         .route("/auth/register", post(account::register))
         .route("/auth/login", post(account::login))
         .route("/auth/logout", post(account::logout))
-        .route("/auth/verify", post(account::verify))
         .route("/auth/providers", get(oauth::providers))
         .route("/auth/oauth/{provider}/start", get(oauth::start))
         .route("/auth/oauth/{provider}/callback", get(oauth::callback_get).post(oauth::callback_post))
-        .route("/account/pin", put(account::set_pin))
         .route("/account", get(account::get_account).patch(account::update_account).delete(account::delete_account))
         .route("/account/export", get(account::export_account))
-        .route("/children", get(children::list).post(children::create))
-        .route("/children/{id}", patch(children::update).delete(children::delete))
-        .route("/children/{id}/events", post(children::record_event))
-        .route("/children/{id}/summary", get(children::summary))
+        .route("/progress/events", post(progress::record_event))
+        .route("/progress/summary", get(progress::summary))
         .route("/recordings", get(recordings::list).post(recordings::upload))
         .route("/recordings/{id}", delete(recordings::delete))
         .route("/recordings/{id}/audio", get(recordings::audio))
@@ -133,7 +127,7 @@ mod tests {
         let paths = spec["paths"].as_object().unwrap();
         for p in [
             "/api/v1/auth/register",
-            "/api/v1/children/{id}/summary",
+            "/api/v1/progress/summary",
             "/api/v1/recordings",
             "/api/v1/content/{lang}/alphabet",
             "/api/v1/account/export",

@@ -56,7 +56,7 @@ describe('ordlistan', () => {
   });
 
   it('döljer translitteration för 10–15 tills ordet hörts', async () => {
-    fakeBackend({ children: [{ ...(await import('../test/harness')).child('10-15') }] });
+    fakeBackend({ account: { age_group: '10-12' } });
     renderApp(<WordsPage />, { route: '/words', path: '/words' });
     await screen.findByText('مامان');
     await waitFor(() => expect(screen.queryByText('mâmân')).not.toBeInTheDocument());

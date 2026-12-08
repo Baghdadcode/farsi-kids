@@ -25,7 +25,7 @@ export function Label({ k, as: Tag = 'span', className, faOnly = false, helpOnly
 /** `close` visar ett kryss i stället för pilen, t.ex. för att lämna en lektion. */
 export function TopBar({ back = '/', title, close = false }: { back?: string | null; title?: ReactNode; close?: boolean }) {
   const navigate = useNavigate();
-  const { activeChild, t, tr } = useApp();
+  const { account, t, tr } = useApp();
   return (
     <header className="topbar">
       {back !== null ? (
@@ -38,7 +38,7 @@ export function TopBar({ back = '/', title, close = false }: { back?: string | n
         <span />
       )}
       <div className="topbar-title">{title}</div>
-      {activeChild ? <span className="avatar" title={activeChild.nickname}><PishiHead size={44} /></span> : <span />}
+      {account ? <span className="avatar" title={account.nickname}><PishiHead size={44} /></span> : <span />}
     </header>
   );
 }
@@ -52,15 +52,15 @@ export function Stars({ n }: { n: number }) {
   );
 }
 
-/** Svenska texter i förälderns vy: följer textens egen riktning inom RTL-layouten. */
+/** Svenska/engelska texter: följer textens egen riktning inom RTL-layouten. */
 export function Sv({ children, as: Tag = 'p', className }: { children: ReactNode; as?: 'p' | 'span' | 'h2' | 'h3' | 'li' | 'label' | 'div'; className?: string }) {
   return <Tag className={`sv ${className ?? ''}`} dir="auto">{children}</Tag>;
 }
 
-/** Visas bara för en förälder som låst upp föräldraläget – barnen ska inte se granskningsstatus. */
+/** Visas bara för konton 13+ – de yngsta ska inte se granskningsstatus. */
 export function ReviewBadge({ status }: { status: string }) {
-  const { parentUnlocked, tr } = useApp();
-  if (status === 'ok' || !parentUnlocked) return null;
+  const { account, tr } = useApp();
+  if (status === 'ok' || account?.age_group !== '13plus') return null;
   return <span className="review-badge" dir="ltr" title={tr("Persiskt innehåll som väntar på granskning av modersmålstalare", "Persian content waiting for review by a native speaker")}>{tr("behöver granskning", "needs review")}</span>;
 }
 

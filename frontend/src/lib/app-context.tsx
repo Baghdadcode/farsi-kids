@@ -1,12 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Api, type Alphabet, type LearningPath, type Child, type EventKind, type HelpLanguage, type Parent, type Recording, type Sentence, type Story, type UiStrings, type WordList } from './api';
+import { Api, type Account, type Alphabet, type LearningPath, type EventKind, type HelpLanguage, type Recording, type Sentence, type Story, type UiStrings, type WordList } from './api';
 import { availableVoices, chooseSource, playUrl, SLOW_RATE, speak, type AudioSource } from './audio';
 import { localDate } from './persian';
 import { deviceLanguage, isHelpLanguage } from './language';
 import type { OAuthReturn } from './oauth-return';
 
 const TOKEN_KEY = 'farsi.token';
-const CHILD_KEY = 'farsi.child';
 /** Språkval innan någon loggat in (annars sparas det på kontot). */
 const LANG_KEY = 'farsi.lang';
 
@@ -29,9 +28,8 @@ function store(key: string, value: string | null) {
 export interface AppContextValue {
   api: Api;
   token: string | null;
-  parent: Parent | null;
-  children: Child[];
-  activeChild: Child | null;
+  /** Den inloggade, som också är den som lär sig (ett konto per person). */
+  account: Account | null;
   alphabet: Alphabet | null;
   words: WordList | null;
   /** Lärstigen (bokstäver i undervisningsordning). */
@@ -41,7 +39,9 @@ export interface AppContextValue {
   stories: Story[];
   helpLanguage: HelpLanguage;
   contentError: string | null;
-  parentUnlocked: boolean;
+  /** Personen kom nyss tillbaka från Google/Apple; appen går då direkt till övningarna. */
+  freshOAuthSignIn: boolean;
+  clearFreshOAuthSignIn: () => void;
   /** Felkod efter en misslyckad inloggning med Google/Apple (`cancelled`, `needs_consent`, …). */
   oauthError: string | null;
   clearOAuthError: () => void;
@@ -49,15 +49,11 @@ export interface AppContextValue {
   t: (key: string) => { fa: string; help: string };
   /** Väljer texten på gränssnittsspråket: `tr('Hej', 'Hi')`. */
   tr: (sv: string, en: string) => string;
-  signIn: (token: string, parent: Parent) => Promise<void>;
-  /** Uppdaterar kontot efter en ändring (t.ex. ny PIN). */
-  setParent: (parent: Parent) => void;
+  signIn: (token: string, account: Account) => Promise<void>;
+  /** Uppdaterar kontot efter en ändring (t.ex. nytt namn). */
+  setAccount: (account: Account) => void;
   signOut: () => Promise<void>;
   forgetAccount: () => void;
-  unlockParent: (password: string) => Promise<void>;
-  lockParent: () => void;
-  selectChild: (id: string | null) => void;
-  reloadChildren: () => Promise<Child[]>;
   reloadRecordings: () => Promise<void>;
   setHelpLanguage: (l: HelpLanguage) => Promise<void>;
   record: (kind: EventKind, itemId: string, score?: number) => Promise<void>;
@@ -81,9 +77,7 @@ export function AppProvider({ children: kids, api: baseApi = DEFAULT_API, oauthR
     return oauthReturn?.token ?? load(TOKEN_KEY);
   });
   const [oauthError, setOAuthError] = useState<string | null>(oauthReturn?.error ?? null);
-  const [parent, setParent] = useState<Parent | null>(null);
-  const [childList, setChildList] = useState<Child[]>([]);
-  const [activeChildId, setActiveChildId] = useState<string | null>(() => load(CHILD_KEY));
+  const [account, setAccount] = useState<Account | null>(null);
   const [alphabet, setAlphabet] = useState<Alphabet | null>(null);
   const [words, setWords] = useState<WordList | null>(null);
   const [ui, setUi] = useState<UiStrings | null>(null);
@@ -91,8 +85,8 @@ export function AppProvider({ children: kids, api: baseApi = DEFAULT_API, oauthR
   const [sentences, setSentences] = useState<Sentence[]>([]);
   const [stories, setStories] = useState<Story[]>([]);
   const [contentError, setContentError] = useState<string | null>(null);
-  // Den som nyss loggade in med Google/Apple är vuxen och behöver inte låsa upp igen.
-  const [parentUnlocked, setParentUnlocked] = useState(Boolean(oauthReturn?.token));
+  const [freshOAuthSignIn, setFreshOAuthSignIn] = useState(Boolean(oauthReturn?.token));
+  const clearFreshOAuthSignIn = useCallback(() => setFreshOAuthSignIn(false), []);
   const [recordings, setRecordings] = useState<Recording[]>([]);
 
   const api = useMemo(() => baseApi.withToken(token), [baseApi, token]);
@@ -113,12 +107,6 @@ export function AppProvider({ children: kids, api: baseApi = DEFAULT_API, oauthR
     // Innehållet är publikt och oberoende av inloggning, så det laddas bara en gång.
   }, [baseApi]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const reloadChildren = useCallback(async () => {
-    const list = await api.children();
-    setChildList(list);
-    return list;
-  }, [api]);
-
   const reloadRecordings = useCallback(async () => {
     setRecordings(await api.recordings());
   }, [api]);
@@ -126,24 +114,23 @@ export function AppProvider({ children: kids, api: baseApi = DEFAULT_API, oauthR
   useEffect(() => {
     if (!token) return;
     api.account()
-      .then((p) => {
-        setParent(p);
-        return Promise.all([reloadChildren(), reloadRecordings()]);
+      .then((a) => {
+        setAccount(a);
+        return reloadRecordings();
       })
       .catch(() => {
         // Ogiltig eller utgången session.
         store(TOKEN_KEY, null);
         setToken(null);
-        setParent(null);
+        setAccount(null);
       });
-  }, [token, api, reloadChildren, reloadRecordings]);
+  }, [token, api, reloadRecordings]);
 
-  const activeChild = childList.find((c) => c.id === activeChildId) ?? null;
   const [localLanguage, setLocalLanguage] = useState<HelpLanguage>(() => {
     const saved = load(LANG_KEY);
     return isHelpLanguage(saved) ? saved : deviceLanguage();
   });
-  const helpLanguage: HelpLanguage = parent?.help_language ?? localLanguage;
+  const helpLanguage: HelpLanguage = account?.help_language ?? localLanguage;
   const tr = useCallback((sv: string, en: string) => (helpLanguage === 'sv' ? sv : en), [helpLanguage]);
 
   useEffect(() => {
@@ -158,22 +145,17 @@ export function AppProvider({ children: kids, api: baseApi = DEFAULT_API, oauthR
     [ui, helpLanguage],
   );
 
-  const signIn = useCallback(async (newToken: string, p: Parent) => {
+  const signIn = useCallback(async (newToken: string, a: Account) => {
     store(TOKEN_KEY, newToken);
     setToken(newToken);
-    setParent(p);
-    setParentUnlocked(true);
+    setAccount(a);
   }, []);
 
   const forgetAccount = useCallback(() => {
     store(TOKEN_KEY, null);
-    store(CHILD_KEY, null);
     setToken(null);
-    setParent(null);
-    setChildList([]);
+    setAccount(null);
     setRecordings([]);
-    setActiveChildId(null);
-    setParentUnlocked(false);
   }, []);
 
   const signOut = useCallback(async () => {
@@ -185,33 +167,22 @@ export function AppProvider({ children: kids, api: baseApi = DEFAULT_API, oauthR
     forgetAccount();
   }, [api, forgetAccount]);
 
-  const unlockParent = useCallback(async (password: string) => {
-    await api.verifyPassword(password);
-    setParentUnlocked(true);
-  }, [api]);
-
-  const selectChild = useCallback((id: string | null) => {
-    store(CHILD_KEY, id);
-    setActiveChildId(id);
-    if (id) setParentUnlocked(false);
-  }, []);
-
   const setHelpLanguage = useCallback(async (l: HelpLanguage) => {
     store(LANG_KEY, l);
     setLocalLanguage(l);
-    if (token) setParent(await api.updateAccount(l));
+    if (token) setAccount(await api.updateAccount({ help_language: l }));
   }, [api, token]);
 
   const record = useCallback(
     async (kind: EventKind, itemId: string, score?: number) => {
-      if (!activeChild) return;
+      if (!account) return;
       try {
-        await api.recordEvent(activeChild.id, kind, itemId, localDate(), score);
+        await api.recordEvent(kind, itemId, localDate(), score);
       } catch (e) {
         console.warn('Kunde inte spara framsteg', e);
       }
     },
-    [api, activeChild],
+    [api, account],
   );
 
   const play = useCallback(
@@ -242,9 +213,9 @@ export function AppProvider({ children: kids, api: baseApi = DEFAULT_API, oauthR
   );
 
   const value: AppContextValue = {
-    api, token, parent, children: childList, activeChild, alphabet, words, path, ui, sentences, stories, helpLanguage, contentError,
-    setParent, parentUnlocked, oauthError, clearOAuthError: () => setOAuthError(null), recordings, t, tr, signIn, signOut, forgetAccount, unlockParent,
-    lockParent: () => setParentUnlocked(false), selectChild, reloadChildren, reloadRecordings, setHelpLanguage, record, play,
+    api, token, account, alphabet, words, path, ui, sentences, stories, helpLanguage, contentError,
+    setAccount, freshOAuthSignIn, clearFreshOAuthSignIn, oauthError, clearOAuthError: () => setOAuthError(null),
+    recordings, t, tr, signIn, signOut, forgetAccount, reloadRecordings, setHelpLanguage, record, play,
   };
   return <Ctx.Provider value={value}>{kids}</Ctx.Provider>;
 }

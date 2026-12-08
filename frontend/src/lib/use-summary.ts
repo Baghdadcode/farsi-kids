@@ -1,22 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useApp } from './app-context';
-import type { ChildSummary } from './api';
+import type { ProgressSummary } from './api';
 import { localDate } from './persian';
 
 /** Den aktiva profilens framsteg (stjärnor, minne). `reload` hämtar om dem efter en övning. */
-export function useSummary(): [ChildSummary | null, () => Promise<ChildSummary | null>] {
-  const { api, activeChild } = useApp();
-  const [summary, setSummary] = useState<ChildSummary | null>(null);
+export function useSummary(): [ProgressSummary | null, () => Promise<ProgressSummary | null>] {
+  const { api, account } = useApp();
+  const [summary, setSummary] = useState<ProgressSummary | null>(null);
   const reload = useCallback(async () => {
-    if (!activeChild) return null;
+    if (!account) return null;
     try {
-      const s = await api.summary(activeChild.id, localDate());
+      const s = await api.summary(localDate());
       setSummary(s);
       return s;
     } catch {
       return null;
     }
-  }, [api, activeChild]);
+  }, [api, account]);
   useEffect(() => {
     void reload();
   }, [reload]);

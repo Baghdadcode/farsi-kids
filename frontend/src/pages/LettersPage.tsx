@@ -11,21 +11,21 @@ import { pishiStage, type PishiStage } from '../lib/pishi';
 import { useOutfit } from '../lib/wardrobe';
 
 function useTracedLetters(): [Set<string>, (id: string) => void, PishiStage, number] {
-  const { api, activeChild } = useApp();
+  const { api, account } = useApp();
   const [done, setDone] = useState<Set<string>>(new Set());
   const [stage, setStage] = useState<PishiStage>(3);
   const [stars, setStars] = useState(0);
   useEffect(() => {
-    if (!activeChild) return;
+    if (!account) return;
     api
-      .summary(activeChild.id, localDate())
+      .summary(localDate())
       .then((s) => {
         setDone(new Set(s.letters_traced));
         setStage(pishiStage(Math.max(s.streak.longest, s.streak.current)));
         setStars(s.stars);
       })
       .catch(() => undefined);
-  }, [api, activeChild]);
+  }, [api, account]);
   return [done, (id) => setDone((d) => new Set(d).add(id)), stage, stars];
 }
 
@@ -54,9 +54,9 @@ export function LettersPage() {
 export function LetterPage({ evaluate }: { evaluate?: Evaluator }) {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { alphabet, activeChild, record, play, t, tr, helpLanguage } = useApp();
+  const { alphabet, account, record, play, t, tr, helpLanguage } = useApp();
   const [, markDone, stage, stars] = useTracedLetters();
-  const [outfit] = useOutfit(activeChild?.id, stars);
+  const [outfit] = useOutfit(account?.id, stars);
   const [form, setForm] = useState<FormName>('isolated');
   const [result, setResult] = useState<TraceResult | null>(null);
   const [resetKey, setResetKey] = useState(0);
@@ -67,14 +67,14 @@ export function LetterPage({ evaluate }: { evaluate?: Evaluator }) {
   const index = alphabet?.letters.findIndex((l) => l.id === id) ?? -1;
   const letter = index >= 0 ? alphabet!.letters[index] : undefined;
   const forms = useMemo(() => (letter ? distinctForms(letter.joining) : []), [letter]);
-  const band = activeChild?.age_band ?? '6-9';
+  const band = account?.age_group ?? 'under10';
   const ageBand = learningLevel(band);
 
   useEffect(() => {
     setForm('isolated');
     setResult(null);
     setAudioMissing(false);
-    setShowTranslit(band !== '10-15');
+    setShowTranslit(band !== '10-12');
   }, [id, band]);
 
   if (!alphabet) return <main className="page center">…</main>;

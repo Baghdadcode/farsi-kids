@@ -2,12 +2,15 @@
 
 import type { Joining } from './persian';
 
+/** Svårighetsnivå i innehållet (meningar, sagor) och övningarna. */
 export type AgeBand = '6-9' | '10-15';
-/** En profils nivå: barn (6–9, 10–15) eller kontoinnehavarens egen profil (13+). */
-export type ProfileBand = AgeBand | 'adult';
+/** Kontots åldersgrupp. Under 13 år krävs vårdnadshavarens samtycke. */
+export type AgeGroup = 'under10' | '10-12' | '13plus';
+export const AGE_GROUPS: AgeGroup[] = ['under10', '10-12', '13plus'];
+export const isUnder13 = (g: AgeGroup) => g !== '13plus';
 
-/** Svårighetsnivå i övningarna: en egen profil övar som 10–15. */
-export const learningLevel = (band: ProfileBand): AgeBand => (band === '6-9' ? '6-9' : '10-15');
+/** Svårighetsnivå i övningarna: de yngsta övar som 6–9, alla andra som 10–15. */
+export const learningLevel = (group: AgeGroup): AgeBand => (group === 'under10' ? '6-9' : '10-15');
 export type HelpLanguage = 'sv' | 'en';
 
 export interface Translations { sv: string; en: string }
@@ -88,32 +91,36 @@ export interface UiStrings {
   strings: Record<string, Record<string, string>>;
 }
 
-export interface Parent {
+/** Ett konto = en person som lär sig. */
+export interface Account {
   id: string;
   email: string;
+  /** Vad appen kallar personen (kan vara tomt). */
+  nickname: string;
+  age_group: AgeGroup;
+  language_code: string;
   help_language: HelpLanguage;
   terms_version: string;
   terms_accepted_at: string;
+  /** När en vårdnadshavare samtyckte (bara under 13 år). */
+  guardian_consent_at: string | null;
   created_at: string;
   /** Kontot har ett lösenord (annars loggar man in med Google/Apple). */
   has_password: boolean;
-  /** Kontot har en vuxen-PIN. */
-  has_pin: boolean;
   /** Kopplade inloggningar. */
   providers: OAuthProvider[];
 }
 export type OAuthProvider = 'google' | 'apple';
 export interface AuthProviders { google: boolean; apple: boolean }
-export interface Child {
-  id: string;
+/** Det som väljs när ett konto skapas. */
+export interface SignUp {
+  ageGroup: AgeGroup;
+  /** En vårdnadshavare samtycker (krävs under 13 år). */
+  guardianConsent: boolean;
   nickname: string;
-  age_band: ProfileBand;
-  language_code: string;
-  avatar: string;
-  guardian_consent_at: string;
-  consent_version: string;
-  created_at: string;
+  acceptTerms: boolean;
 }
+export interface AccountUpdate { help_language?: HelpLanguage; nickname?: string; age_group?: AgeGroup; guardian_consent?: boolean }
 export interface Reward {
   id: string;
   emoji: string;
@@ -123,8 +130,7 @@ export interface Reward {
   progress: number;
   earned: boolean;
 }
-export interface ChildSummary {
-  child: Child;
+export interface ProgressSummary {
   streak: { current: number; longest: number; active_today: boolean };
   stars: number;
   rewards: Reward[];
@@ -205,33 +211,38 @@ export class Api {
   contentAudioUrl = (lang: string, file: string) => `${this.base}/api/v1/content/${lang}/audio/${encodeURIComponent(file)}`;
 
   // Konto
-  register = (email: string, password: string, acceptTerms: boolean, ageConfirmed: boolean, helpLanguage: HelpLanguage = 'sv') =>
-    this.request<{ token: string; parent: Parent }>('POST', '/api/v1/auth/register', {
-      email, password, accept_terms: acceptTerms, age_confirmed: ageConfirmed, help_language: helpLanguage,
+  register = (email: string, password: string, signUp: SignUp, helpLanguage: HelpLanguage = 'sv') =>
+    this.request<{ token: string; account: Account }>('POST', '/api/v1/auth/register', {
+      email, password, accept_terms: signUp.acceptTerms, age_group: signUp.ageGroup,
+      guardian_consent: signUp.guardianConsent, nickname: signUp.nickname, help_language: helpLanguage,
     });
   login = (email: string, password: string) =>
-    this.request<{ token: string; parent: Parent }>('POST', '/api/v1/auth/login', { email, password });
+    this.request<{ token: string; account: Account }>('POST', '/api/v1/auth/login', { email, password });
   logout = () => this.request<void>('POST', '/api/v1/auth/logout');
   providers = () => this.request<AuthProviders>('GET', '/api/v1/auth/providers');
-  /** Adressen som startar inloggning hos Google/Apple (webbläsaren går dit, inget skript från dem laddas). */
-  oauthStartUrl = (provider: OAuthProvider, consent: boolean, helpLanguage: HelpLanguage) =>
-    `${this.base}/api/v1/auth/oauth/${provider}/start?consent=${consent}&lang=${helpLanguage}`;
-  setPin = (pin: string, current?: string) => this.request<Parent>('PUT', '/api/v1/account/pin', { pin, current: current || undefined });
-  verifyPassword = (password: string) => this.request<void>('POST', '/api/v1/auth/verify', { password });
-  account = () => this.request<Parent>('GET', '/api/v1/account');
-  updateAccount = (help_language: HelpLanguage) => this.request<Parent>('PATCH', '/api/v1/account', { help_language });
+  /**
+   * Adressen som startar inloggning hos Google/Apple (webbläsaren går dit, inget skript från dem laddas).
+   * Med `signUp` kan ett nytt konto skapas; utan loggar man bara in på ett befintligt.
+   */
+  oauthStartUrl = (provider: OAuthProvider, signUp: SignUp | null, helpLanguage: HelpLanguage) => {
+    const q = new URLSearchParams({ consent: String(Boolean(signUp?.acceptTerms)), lang: helpLanguage });
+    if (signUp) {
+      q.set('age', signUp.ageGroup);
+      if (signUp.guardianConsent && isUnder13(signUp.ageGroup)) q.set('guardian', 'true');
+      if (signUp.nickname.trim()) q.set('name', signUp.nickname.trim());
+    }
+    return `${this.base}/api/v1/auth/oauth/${provider}/start?${q}`;
+  };
+  account = () => this.request<Account>('GET', '/api/v1/account');
+  updateAccount = (update: AccountUpdate) => this.request<Account>('PATCH', '/api/v1/account', update);
   exportAccount = () => this.request<unknown>('GET', '/api/v1/account/export');
-  deleteAccount = (password: string) => this.request<void>('DELETE', '/api/v1/account', { password });
+  /** Konton utan lösenord skickar inget lösenord (de måste ha loggat in nyss). */
+  deleteAccount = (password?: string) => this.request<void>('DELETE', '/api/v1/account', { password });
 
-  // Barn
-  children = () => this.request<Child[]>('GET', '/api/v1/children');
-  createChild = (nickname: string, ageBand: ProfileBand, avatar: string, guardianConsent: boolean) =>
-    this.request<Child>('POST', '/api/v1/children', { nickname, age_band: ageBand, avatar, guardian_consent: guardianConsent });
-  deleteChild = (id: string) => this.request<void>('DELETE', `/api/v1/children/${id}`);
-  recordEvent = (childId: string, kind: EventKind, itemId: string, localDate: string, score?: number) =>
-    this.request<void>('POST', `/api/v1/children/${childId}/events`, { kind, item_id: itemId, score, local_date: localDate });
-  summary = (childId: string, today: string) =>
-    this.request<ChildSummary>('GET', `/api/v1/children/${childId}/summary?today=${today}`);
+  // Framsteg
+  recordEvent = (kind: EventKind, itemId: string, localDate: string, score?: number) =>
+    this.request<void>('POST', '/api/v1/progress/events', { kind, item_id: itemId, score, local_date: localDate });
+  summary = (today: string) => this.request<ProgressSummary>('GET', `/api/v1/progress/summary?today=${today}`);
 
   // Släktläge
   recordings = (itemId?: string) =>

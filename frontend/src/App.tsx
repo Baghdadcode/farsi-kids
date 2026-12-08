@@ -1,8 +1,8 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { HomePage } from './pages/HomePage';
 import { LetterPage, LettersPage } from './pages/LettersPage';
 import { WordsPage } from './pages/WordsPage';
-import { ParentPage } from './pages/ParentPage';
+import { AccountPage } from './pages/AccountPage';
 import { FamilyPage } from './pages/FamilyPage';
 import { BuildPage } from './pages/BuildPage';
 import { StoriesPage, StoryPage } from './pages/StoriesPage';
@@ -29,7 +29,9 @@ export function App() {
       <Route path="/road/:stopId/test" element={<PracticePage test />} />
       <Route path="/review" element={<PracticePage />} />
       <Route path="/family" element={<FamilyPage />} />
-      <Route path="/parent" element={<ParentPage />} />
+      <Route path="/account" element={<AccountPage />} />
+      {/* Gamla adresser (bokmärken, hemskärmen). */}
+      <Route path="/parent" element={<Navigate to="/account" replace />} />
       <Route path="*" element={<HomePage />} />
     </Routes>
   );

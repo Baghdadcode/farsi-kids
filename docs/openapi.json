@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Farsi för barn – API",
-    "description": "REST/JSON-API för en app som lär barn (6–15 år) att läsa och skriva persiska. Vuxna (13+) har konton, med lösenord eller Google/Apple; barn har profiler utan inloggning.",
+    "description": "REST/JSON-API för en app som lär barn och vuxna att läsa och skriva persiska. Ett konto per person, med lösenord eller Google/Apple; under 13 år krävs vårdnadshavarens samtycke.",
     "license": {
       "name": ""
     },
@@ -43,7 +43,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Parent"
+                  "$ref": "#/components/schemas/Account"
                 }
               }
             }
@@ -59,13 +59,13 @@
         "tags": [
           "account"
         ],
-        "summary": "Radera kontot och ALL data (barnprofiler, framsteg, inspelningar, sessioner). Kan inte ångras.\nKräver lösenordet eller PIN:en.",
+        "summary": "Radera kontot och ALL data (framsteg, inspelningar, sessioner). Kan inte ångras.\nKräver lösenordet, eller för konton utan lösenord en inloggning de senaste 15 minuterna.",
         "operationId": "delete_account",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PasswordRequest"
+                "$ref": "#/components/schemas/DeleteAccountRequest"
               }
             }
           },
@@ -96,7 +96,7 @@
         "tags": [
           "account"
         ],
-        "summary": "Ändra inställningar.",
+        "summary": "Ändra inställningar: språk, namn och åldersgrupp.",
         "operationId": "update_account",
         "requestBody": {
           "content": {
@@ -114,7 +114,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Parent"
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -141,62 +151,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AccountExport"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/account/pin": {
-      "put": {
-        "tags": [
-          "account"
-        ],
-        "summary": "Välj eller byt vuxen-PIN (4–8 siffror). Den första PIN:en kan väljas utan att ange\nnågot annat direkt efter inloggning; annars krävs nuvarande lösenord eller PIN.",
-        "operationId": "set_pin",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PinRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Parent"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -381,7 +335,7 @@
           {
             "name": "consent",
             "in": "query",
-            "description": "`true` när användaren har bekräftat 13+ och godkänt villkoren (krävs för att skapa ett nytt konto).",
+            "description": "`true` när användaren har godkänt villkoren (krävs för att skapa ett nytt konto).",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -391,6 +345,39 @@
             "name": "lang",
             "in": "query",
             "description": "Hjälpspråk för ett nytt konto: `sv` eller `en`.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "age",
+            "in": "query",
+            "description": "Åldersgrupp för ett nytt konto: `under10`, `10-12` eller `13plus` (standard).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "guardian",
+            "in": "query",
+            "description": "Vårdnadshavarens samtycke (krävs för ett nytt konto under 13 år).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Vad appen ska kalla personen (nytt konto).",
             "required": false,
             "schema": {
               "type": [
@@ -443,7 +430,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "Skapa konto (13 år eller äldre).",
+        "summary": "Skapa konto. Under 13 år krävs vårdnadshavarens samtycke.",
         "operationId": "register",
         "requestBody": {
           "content": {
@@ -487,343 +474,6 @@
             }
           }
         }
-      }
-    },
-    "/api/v1/auth/verify": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Vuxenspärr: bekräfta lösenordet eller PIN:en innan vuxenvyn öppnas från barnläget.\nEfter 5 fel i rad låses spärren i 5 minuter (svar 429).",
-        "operationId": "verify",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PasswordRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": ""
-          },
-          "401": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/children": {
-      "get": {
-        "tags": [
-          "children"
-        ],
-        "summary": "Lista barnprofiler.",
-        "operationId": "list",
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Child"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "children"
-        ],
-        "summary": "Skapa barnprofil (kräver målsmans samtycke).",
-        "operationId": "create",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateChildRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Child"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/children/{id}": {
-      "delete": {
-        "tags": [
-          "children"
-        ],
-        "summary": "Radera en barnprofil och all dess framstegsdata.",
-        "operationId": "delete",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      },
-      "patch": {
-        "tags": [
-          "children"
-        ],
-        "summary": "Ändra barnprofil.",
-        "operationId": "update",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateChildRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Child"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/children/{id}/events": {
-      "post": {
-        "tags": [
-          "progress"
-        ],
-        "summary": "Registrera en övning.",
-        "operationId": "record_event",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProgressEventRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          },
-          "400": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/children/{id}/summary": {
-      "get": {
-        "tags": [
-          "progress"
-        ],
-        "summary": "Framsteg för förälderns översikt och barnets belöningar.",
-        "operationId": "summary",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "today",
-            "in": "query",
-            "description": "Barnets lokala datum; standard är dagens UTC-datum.",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "format": "date"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChildSummary"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
       }
     },
     "/api/v1/content/languages": {
@@ -1125,6 +775,86 @@
         }
       }
     },
+    "/api/v1/progress/events": {
+      "post": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "Registrera en övning.",
+        "operationId": "record_event",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgressEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/progress/summary": {
+      "get": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "Framsteg, serier och belöningar för den inloggade.",
+        "operationId": "summary",
+        "parameters": [
+          {
+            "name": "today",
+            "in": "query",
+            "description": "Det lokala datumet; standard är dagens UTC-datum.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressSummary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/recordings": {
       "get": {
         "tags": [
@@ -1306,28 +1036,92 @@
   },
   "components": {
     "schemas": {
+      "Account": {
+        "type": "object",
+        "description": "Ett konto = en person som lär sig.",
+        "required": [
+          "id",
+          "email",
+          "nickname",
+          "age_group",
+          "language_code",
+          "help_language",
+          "terms_version",
+          "terms_accepted_at",
+          "created_at",
+          "has_password",
+          "providers"
+        ],
+        "properties": {
+          "age_group": {
+            "type": "string",
+            "description": "`under10`, `10-12` eller `13plus`."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string"
+          },
+          "guardian_consent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "När en vårdnadshavare samtyckte (bara för konton under 13 år)."
+          },
+          "has_password": {
+            "type": "boolean",
+            "description": "Kontot har ett lösenord (annars loggar man in med Google/Apple)."
+          },
+          "help_language": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "language_code": {
+            "type": "string",
+            "description": "Språket som lärs, t.ex. `fa-IR`."
+          },
+          "nickname": {
+            "type": "string",
+            "description": "Vad appen kallar personen (kan vara tomt)."
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Kopplade inloggningar: `google`, `apple`."
+          },
+          "terms_accepted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "terms_version": {
+            "type": "string"
+          }
+        }
+      },
       "AccountExport": {
         "type": "object",
         "required": [
           "exported_at",
-          "parent",
-          "children",
+          "account",
           "progress_events",
           "recordings"
         ],
         "properties": {
-          "children": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Child"
-            }
+          "account": {
+            "$ref": "#/components/schemas/Account"
           },
           "exported_at": {
             "type": "string",
             "format": "date-time"
-          },
-          "parent": {
-            "$ref": "#/components/schemas/Parent"
           },
           "progress_events": {
             "type": "array",
@@ -1419,188 +1213,6 @@
           }
         }
       },
-      "Child": {
-        "type": "object",
-        "required": [
-          "id",
-          "nickname",
-          "age_band",
-          "language_code",
-          "avatar",
-          "guardian_consent_at",
-          "consent_version",
-          "created_at"
-        ],
-        "properties": {
-          "age_band": {
-            "type": "string",
-            "description": "`6-9`, `10-15` eller `adult` (kontoinnehavarens egen profil)."
-          },
-          "avatar": {
-            "type": "string"
-          },
-          "consent_version": {
-            "type": "string"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "guardian_consent_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "language_code": {
-            "type": "string"
-          },
-          "nickname": {
-            "type": "string"
-          }
-        }
-      },
-      "ChildSummary": {
-        "type": "object",
-        "required": [
-          "child",
-          "streak",
-          "stars",
-          "rewards",
-          "letters_traced",
-          "words_heard",
-          "words_built",
-          "words_spoken",
-          "total_events",
-          "last_14_days",
-          "memory",
-          "due_today",
-          "mastered",
-          "lessons_done",
-          "tests"
-        ],
-        "properties": {
-          "child": {
-            "$ref": "#/components/schemas/Child"
-          },
-          "due_today": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Antal saker som ska repeteras i dag (eller tidigare).",
-            "minimum": 0
-          },
-          "last_14_days": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DayActivity"
-            },
-            "description": "Antal övningar per dag de senaste 14 dagarna (äldst först)."
-          },
-          "lessons_done": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Klara lektioner på bokstavsvägen (`alef:1`, `zebar:2`)."
-          },
-          "letters_traced": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Bokstavs-id:n som spårats (t.ex. `alef`)."
-          },
-          "mastered": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Antal saker som sitter (låda 3 eller högre).",
-            "minimum": 0
-          },
-          "memory": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MemoryItem"
-            },
-            "description": "Hur väl barnet minns varje bokstav och ord det övat i minnesövningar."
-          },
-          "rewards": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Reward"
-            }
-          },
-          "stars": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          },
-          "streak": {
-            "$ref": "#/components/schemas/Streak"
-          },
-          "tests": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TestResult"
-            },
-            "description": "Bästa resultat på varje sluttest som barnet gjort."
-          },
-          "total_events": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "words_built": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "words_heard": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Ord-id:n som lyssnats på."
-          },
-          "words_spoken": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Ord som barnet sagt högt (säg och jämför, eller till någon hemma)."
-          }
-        }
-      },
-      "CreateChildRequest": {
-        "type": "object",
-        "required": [
-          "nickname",
-          "age_band"
-        ],
-        "properties": {
-          "age_band": {
-            "type": "string"
-          },
-          "avatar": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "guardian_consent": {
-            "type": "boolean",
-            "description": "Måste vara `true` för en barnprofil: jag är vårdnadshavare och samtycker till\nbehandlingen av barnets uppgifter (krävs för barn under 13 år enligt GDPR art. 8).\nBehövs inte för en egen profil (`age_band` = `adult`)."
-          },
-          "language_code": {
-            "type": "string"
-          },
-          "nickname": {
-            "type": "string",
-            "description": "Smeknamn, inte riktigt namn (1–30 tecken)."
-          }
-        }
-      },
       "DayActivity": {
         "type": "object",
         "required": [
@@ -1615,6 +1227,18 @@
           "date": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "DeleteAccountRequest": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Kontots lösenord. Konton utan lösenord (Google/Apple) behöver i stället ha loggat in\nför mindre än 15 minuter sedan."
           }
         }
       },
@@ -1667,17 +1291,12 @@
       "ExportEvent": {
         "type": "object",
         "required": [
-          "child_id",
           "kind",
           "item_id",
           "local_date",
           "created_at"
         ],
         "properties": {
-          "child_id": {
-            "type": "string",
-            "format": "uuid"
-          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -1958,70 +1577,6 @@
           }
         }
       },
-      "Parent": {
-        "type": "object",
-        "required": [
-          "id",
-          "email",
-          "help_language",
-          "terms_version",
-          "terms_accepted_at",
-          "created_at",
-          "has_password",
-          "has_pin",
-          "providers"
-        ],
-        "properties": {
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "email": {
-            "type": "string"
-          },
-          "has_password": {
-            "type": "boolean",
-            "description": "Kontot har ett lösenord (annars loggar man in med Google/Apple)."
-          },
-          "has_pin": {
-            "type": "boolean",
-            "description": "Kontot har en vuxen-PIN."
-          },
-          "help_language": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "providers": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Kopplade inloggningar: `google`, `apple`."
-          },
-          "terms_accepted_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "terms_version": {
-            "type": "string"
-          }
-        }
-      },
-      "PasswordRequest": {
-        "type": "object",
-        "required": [
-          "password"
-        ],
-        "properties": {
-          "password": {
-            "type": "string",
-            "description": "Lösenordet eller vuxen-PIN:en."
-          }
-        }
-      },
       "PathUnit": {
         "type": "object",
         "description": "En enhet på lärstigen: några nya bokstäver. Orden som går att läsa med dem\n(och bokstäverna från tidigare enheter) räknas fram av appen.",
@@ -2046,25 +1601,6 @@
           }
         }
       },
-      "PinRequest": {
-        "type": "object",
-        "required": [
-          "pin"
-        ],
-        "properties": {
-          "current": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Nuvarande lösenord eller PIN. Behövs inte för första PIN:en direkt efter inloggning."
-          },
-          "pin": {
-            "type": "string",
-            "description": "Ny PIN: 4–8 siffror."
-          }
-        }
-      },
       "ProgressEventRequest": {
         "type": "object",
         "required": [
@@ -2079,7 +1615,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`letter_traced`, `word_heard`, `word_built`, `sentence_built`, `story_read` eller\n`recall` (ett svar i en minnesövning: `score` 100 = rätt, 0 = fel) eller\n`word_spoken` (barnet sa ordet högt; rösten sparas inte),\n`lesson_done` (en lektion på bokstavsvägen, `lesson:<stopp>:<n>`) eller\n`test_done` (ett sluttest, `test:<stopp>`, `score` = procent rätt)."
+            "description": "`letter_traced`, `word_heard`, `word_built`, `sentence_built`, `story_read` eller\n`recall` (ett svar i en minnesövning: `score` 100 = rätt, 0 = fel) eller\n`word_spoken` (personen sa ordet högt; rösten sparas inte),\n`lesson_done` (en lektion på bokstavsvägen, `lesson:<stopp>:<n>`) eller\n`test_done` (ett sluttest, `test:<stopp>`, `score` = procent rätt)."
           },
           "local_date": {
             "type": "string",
@@ -2093,6 +1629,112 @@
             ],
             "format": "int32",
             "description": "0–100, t.ex. hur väl bokstaven spårades."
+          }
+        }
+      },
+      "ProgressSummary": {
+        "type": "object",
+        "required": [
+          "streak",
+          "stars",
+          "rewards",
+          "letters_traced",
+          "words_heard",
+          "words_built",
+          "words_spoken",
+          "total_events",
+          "last_14_days",
+          "memory",
+          "due_today",
+          "mastered",
+          "lessons_done",
+          "tests"
+        ],
+        "properties": {
+          "due_today": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Antal saker som ska repeteras i dag (eller tidigare).",
+            "minimum": 0
+          },
+          "last_14_days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayActivity"
+            },
+            "description": "Antal övningar per dag de senaste 14 dagarna (äldst först)."
+          },
+          "lessons_done": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Klara lektioner på bokstavsvägen (`alef:1`, `zebar:2`)."
+          },
+          "letters_traced": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Bokstavs-id:n som spårats (t.ex. `alef`)."
+          },
+          "mastered": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Antal saker som sitter (låda 3 eller högre).",
+            "minimum": 0
+          },
+          "memory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemoryItem"
+            },
+            "description": "Hur väl personen minns varje bokstav och ord det övat i minnesövningar."
+          },
+          "rewards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reward"
+            }
+          },
+          "stars": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "streak": {
+            "$ref": "#/components/schemas/Streak"
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TestResult"
+            },
+            "description": "Bästa resultat på varje sluttest som personen gjort."
+          },
+          "total_events": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "words_built": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "words_heard": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ord-id:n som lyssnats på."
+          },
+          "words_spoken": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ord som personen sagt högt (säg och jämför, eller till någon hemma)."
           }
         }
       },
@@ -2187,23 +1829,31 @@
           "email",
           "password",
           "accept_terms",
-          "age_confirmed"
+          "age_group"
         ],
         "properties": {
           "accept_terms": {
             "type": "boolean",
-            "description": "Kontoinnehavaren måste godkänna villkor och integritetspolicy."
+            "description": "Personen måste godkänna villkor och integritetspolicy."
           },
-          "age_confirmed": {
-            "type": "boolean",
-            "description": "Måste vara `true`: jag är 13 år eller äldre (yngre barn får en profil\ni en vuxens konto i stället för ett eget konto)."
+          "age_group": {
+            "type": "string",
+            "description": "`under10`, `10-12` eller `13plus`. Styr svårighetsgraden; under 13 krävs `guardian_consent`."
           },
           "email": {
             "type": "string"
           },
+          "guardian_consent": {
+            "type": "boolean",
+            "description": "Måste vara `true` när `age_group` är under 13: en vårdnadshavare samtycker till att\nbarnet har ett konto (GDPR art. 8). Ignoreras för `13plus`."
+          },
           "help_language": {
             "type": "string",
             "description": "Hjälpspråk i gränssnittet: `sv` eller `en`."
+          },
+          "nickname": {
+            "type": "string",
+            "description": "Vad appen ska kalla personen (smeknamn går bra), 0–30 tecken."
           },
           "password": {
             "type": "string",
@@ -2314,11 +1964,11 @@
         "type": "object",
         "required": [
           "token",
-          "parent"
+          "account"
         ],
         "properties": {
-          "parent": {
-            "$ref": "#/components/schemas/Parent"
+          "account": {
+            "$ref": "#/components/schemas/Account"
           },
           "token": {
             "type": "string",
@@ -2489,7 +2139,7 @@
           },
           "passed": {
             "type": "boolean",
-            "description": "Klarat (minst 18 av 20), och klistermärket är barnets."
+            "description": "Klarat (minst 18 av 20), och klistermärket är vunnet."
           },
           "stop": {
             "type": "string",
@@ -2530,24 +2180,17 @@
       "UpdateAccountRequest": {
         "type": "object",
         "properties": {
-          "help_language": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "UpdateChildRequest": {
-        "type": "object",
-        "properties": {
-          "age_band": {
+          "age_group": {
             "type": [
               "string",
               "null"
             ]
           },
-          "avatar": {
+          "guardian_consent": {
+            "type": "boolean",
+            "description": "Krävs om `age_group` ändras till under 13 och kontot saknar samtycke."
+          },
+          "help_language": {
             "type": [
               "string",
               "null"
@@ -2655,10 +2298,6 @@
     {
       "name": "account",
       "description": "Konto, export och radering (GDPR)"
-    },
-    {
-      "name": "children",
-      "description": "Barnprofiler"
     },
     {
       "name": "progress",

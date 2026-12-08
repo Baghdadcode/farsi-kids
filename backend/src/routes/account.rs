@@ -1,4 +1,4 @@
-use crate::auth::{self, AuthParent, MIN_PASSWORD_LEN, SESSION_DAYS};
+use crate::auth::{self, AuthAccount, MIN_PASSWORD_LEN, SESSION_DAYS};
 use crate::error::{ApiError, ApiResult};
 use crate::{AppState, CONSENT_VERSION};
 use axum::extract::State;
@@ -16,11 +16,17 @@ pub struct RegisterRequest {
     pub email: String,
     /// Minst 10 tecken.
     pub password: String,
-    /// Kontoinnehavaren måste godkänna villkor och integritetspolicy.
+    /// Personen måste godkänna villkor och integritetspolicy.
     pub accept_terms: bool,
-    /// Måste vara `true`: jag är 13 år eller äldre (yngre barn får en profil
-    /// i en vuxens konto i stället för ett eget konto).
-    pub age_confirmed: bool,
+    /// `under10`, `10-12` eller `13plus`. Styr svårighetsgraden; under 13 krävs `guardian_consent`.
+    pub age_group: String,
+    /// Måste vara `true` när `age_group` är under 13: en vårdnadshavare samtycker till att
+    /// barnet har ett konto (GDPR art. 8). Ignoreras för `13plus`.
+    #[serde(default)]
+    pub guardian_consent: bool,
+    /// Vad appen ska kalla personen (smeknamn går bra), 0–30 tecken.
+    #[serde(default)]
+    pub nickname: String,
     /// Hjälpspråk i gränssnittet: `sv` eller `en`.
     #[serde(default = "default_help_language")]
     pub help_language: String,
@@ -37,36 +43,41 @@ pub struct LoginRequest {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
-pub struct PasswordRequest {
-    /// Lösenordet eller vuxen-PIN:en.
-    pub password: String,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
-pub struct PinRequest {
-    /// Ny PIN: 4–8 siffror.
-    pub pin: String,
-    /// Nuvarande lösenord eller PIN. Behövs inte för första PIN:en direkt efter inloggning.
-    pub current: Option<String>,
+pub struct DeleteAccountRequest {
+    /// Kontots lösenord. Konton utan lösenord (Google/Apple) behöver i stället ha loggat in
+    /// för mindre än 15 minuter sedan.
+    pub password: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateAccountRequest {
     pub help_language: Option<String>,
+    pub nickname: Option<String>,
+    pub age_group: Option<String>,
+    /// Krävs om `age_group` ändras till under 13 och kontot saknar samtycke.
+    #[serde(default)]
+    pub guardian_consent: bool,
 }
 
+/// Ett konto = en person som lär sig.
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
-pub struct Parent {
+pub struct Account {
     pub id: Uuid,
     pub email: String,
+    /// Vad appen kallar personen (kan vara tomt).
+    pub nickname: String,
+    /// `under10`, `10-12` eller `13plus`.
+    pub age_group: String,
+    /// Språket som lärs, t.ex. `fa-IR`.
+    pub language_code: String,
     pub help_language: String,
     pub terms_version: String,
     pub terms_accepted_at: DateTime<Utc>,
+    /// När en vårdnadshavare samtyckte (bara för konton under 13 år).
+    pub guardian_consent_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     /// Kontot har ett lösenord (annars loggar man in med Google/Apple).
     pub has_password: bool,
-    /// Kontot har en vuxen-PIN.
-    pub has_pin: bool,
     /// Kopplade inloggningar: `google`, `apple`.
     pub providers: Vec<String>,
 }
@@ -75,26 +86,47 @@ pub struct Parent {
 pub struct SessionResponse {
     /// Skickas som `Authorization: Bearer <token>`.
     pub token: String,
-    pub parent: Parent,
+    pub account: Account,
 }
 
-const PARENT_COLS: &str = "id, email, help_language, terms_version, terms_accepted_at, created_at,
-    password_hash IS NOT NULL AS has_password, pin_hash IS NOT NULL AS has_pin,
-    ARRAY(SELECT provider FROM identities i WHERE i.parent_id = parents.id ORDER BY provider) AS providers";
+const ACCOUNT_COLS: &str = "id, email, nickname, age_group, language_code, help_language, terms_version, terms_accepted_at,
+    guardian_consent_at, created_at, password_hash IS NOT NULL AS has_password,
+    ARRAY(SELECT provider FROM identities i WHERE i.account_id = accounts.id ORDER BY provider) AS providers";
 
-pub(crate) async fn create_session(state: &AppState, parent_id: Uuid) -> ApiResult<String> {
+pub const AGE_GROUPS: [&str; 3] = ["under10", "10-12", "13plus"];
+
+/// Kontrollerar åldersgruppen. Under 13 år krävs vårdnadshavarens samtycke.
+pub(crate) fn check_age(age_group: &str, guardian_consent: bool) -> ApiResult<()> {
+    if !AGE_GROUPS.contains(&age_group) {
+        return Err(ApiError::bad_request("age_group måste vara under10, 10-12 eller 13plus"));
+    }
+    if age_group != "13plus" && !guardian_consent {
+        return Err(ApiError::bad_request("Under 13 år krävs samtycke från en vårdnadshavare"));
+    }
+    Ok(())
+}
+
+pub(crate) fn clean_nickname(n: &str) -> ApiResult<String> {
+    let n = n.trim();
+    if n.chars().count() > 30 {
+        return Err(ApiError::bad_request("Namnet får vara högst 30 tecken"));
+    }
+    Ok(n.to_string())
+}
+
+pub(crate) async fn create_session(state: &AppState, account_id: Uuid) -> ApiResult<String> {
     let (token, hash) = auth::new_session_token();
-    sqlx::query("INSERT INTO sessions (token_hash, parent_id, expires_at) VALUES ($1, $2, now() + make_interval(days => $3))")
+    sqlx::query("INSERT INTO sessions (token_hash, account_id, expires_at) VALUES ($1, $2, now() + make_interval(days => $3))")
         .bind(hash)
-        .bind(parent_id)
+        .bind(account_id)
         .bind(SESSION_DAYS as i32)
         .execute(&state.pool)
         .await?;
     Ok(token)
 }
 
-pub(crate) async fn load_parent(state: &AppState, id: Uuid) -> ApiResult<Parent> {
-    sqlx::query_as::<_, Parent>(&format!("SELECT {PARENT_COLS} FROM parents WHERE id = $1"))
+pub(crate) async fn load_account(state: &AppState, id: Uuid) -> ApiResult<Account> {
+    sqlx::query_as::<_, Account>(&format!("SELECT {ACCOUNT_COLS} FROM accounts WHERE id = $1"))
         .bind(id)
         .fetch_optional(&state.pool)
         .await?
@@ -105,16 +137,15 @@ fn check_help_language(l: &str) -> ApiResult<()> {
     if matches!(l, "sv" | "en") { Ok(()) } else { Err(ApiError::bad_request("help_language måste vara sv eller en")) }
 }
 
-/// Skapa konto (13 år eller äldre).
+/// Skapa konto. Under 13 år krävs vårdnadshavarens samtycke.
 #[utoipa::path(post, path = "/api/v1/auth/register", tag = "auth", request_body = RegisterRequest,
     responses((status = 201, body = SessionResponse), (status = 400, body = crate::error::ErrorBody), (status = 409, body = crate::error::ErrorBody)))]
 pub async fn register(State(state): State<AppState>, Json(req): Json<RegisterRequest>) -> ApiResult<(StatusCode, Json<SessionResponse>)> {
     if !req.accept_terms {
         return Err(ApiError::bad_request("Villkoren måste godkännas"));
     }
-    if !req.age_confirmed {
-        return Err(ApiError::bad_request("Du måste vara 13 år eller äldre för att skapa ett konto"));
-    }
+    check_age(&req.age_group, req.guardian_consent)?;
+    let nickname = clean_nickname(&req.nickname)?;
     let email = req.email.trim().to_lowercase();
     if !auth::validate_email(&email) {
         return Err(ApiError::bad_request("Ogiltig e-postadress"));
@@ -125,10 +156,15 @@ pub async fn register(State(state): State<AppState>, Json(req): Json<RegisterReq
     check_help_language(&req.help_language)?;
     let hash = auth::hash_password(&req.password)?;
     let id = Uuid::new_v4();
-    sqlx::query("INSERT INTO parents (id, email, password_hash, help_language, terms_version, terms_accepted_at) VALUES ($1, $2, $3, $4, $5, now())")
+    sqlx::query(
+        "INSERT INTO accounts (id, email, password_hash, nickname, age_group, guardian_consent_at, help_language, terms_version, terms_accepted_at)
+         VALUES ($1, $2, $3, $4, $5, CASE WHEN $5 = '13plus' THEN NULL ELSE now() END, $6, $7, now())",
+    )
         .bind(id)
         .bind(&email)
         .bind(hash)
+        .bind(&nickname)
+        .bind(&req.age_group)
         .bind(&req.help_language)
         .bind(CONSENT_VERSION)
         .execute(&state.pool)
@@ -138,14 +174,14 @@ pub async fn register(State(state): State<AppState>, Json(req): Json<RegisterReq
             err => err,
         })?;
     let token = create_session(&state, id).await?;
-    Ok((StatusCode::CREATED, Json(SessionResponse { token, parent: load_parent(&state, id).await? })))
+    Ok((StatusCode::CREATED, Json(SessionResponse { token, account: load_account(&state, id).await? })))
 }
 
 /// Logga in.
 #[utoipa::path(post, path = "/api/v1/auth/login", tag = "auth", request_body = LoginRequest,
     responses((status = 200, body = SessionResponse), (status = 401, body = crate::error::ErrorBody)))]
 pub async fn login(State(state): State<AppState>, Json(req): Json<LoginRequest>) -> ApiResult<Json<SessionResponse>> {
-    let row: Option<(Uuid, Option<String>)> = sqlx::query_as("SELECT id, password_hash FROM parents WHERE lower(email) = lower($1)")
+    let row: Option<(Uuid, Option<String>)> = sqlx::query_as("SELECT id, password_hash FROM accounts WHERE lower(email) = lower($1)")
         .bind(req.email.trim())
         .fetch_optional(&state.pool)
         .await?;
@@ -156,110 +192,77 @@ pub async fn login(State(state): State<AppState>, Json(req): Json<LoginRequest>)
         }
     };
     let token = create_session(&state, id).await?;
-    Ok(Json(SessionResponse { token, parent: load_parent(&state, id).await? }))
+    Ok(Json(SessionResponse { token, account: load_account(&state, id).await? }))
 }
 
 /// Logga ut (tar bort sessionen).
 #[utoipa::path(post, path = "/api/v1/auth/logout", tag = "auth", security(("bearer" = [])), responses((status = 204)))]
-pub async fn logout(State(state): State<AppState>, _auth: AuthParent, headers: HeaderMap) -> ApiResult<StatusCode> {
+pub async fn logout(State(state): State<AppState>, _auth: AuthAccount, headers: HeaderMap) -> ApiResult<StatusCode> {
     if let Some(token) = auth::bearer_token(&headers) {
         sqlx::query("DELETE FROM sessions WHERE token_hash = $1").bind(auth::hash_token(&token)).execute(&state.pool).await?;
     }
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Vuxenspärr: bekräfta lösenordet eller PIN:en innan vuxenvyn öppnas från barnläget.
-/// Efter 5 fel i rad låses spärren i 5 minuter (svar 429).
-#[utoipa::path(post, path = "/api/v1/auth/verify", tag = "auth", security(("bearer" = [])), request_body = PasswordRequest,
-    responses((status = 204), (status = 401, body = crate::error::ErrorBody), (status = 429, body = crate::error::ErrorBody)))]
-pub async fn verify(State(state): State<AppState>, auth: AuthParent, Json(req): Json<PasswordRequest>) -> ApiResult<StatusCode> {
-    check_password(&state, auth.parent_id, &req.password).await?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-async fn check_password(state: &AppState, parent_id: Uuid, secret: &str) -> ApiResult<()> {
-    let (password_hash, pin_hash, locked): (Option<String>, Option<String>, bool) = sqlx::query_as(
-        "SELECT password_hash, pin_hash, coalesce(gate_locked_until > now(), false) FROM parents WHERE id = $1",
-    )
-    .bind(parent_id)
-    .fetch_one(&state.pool)
-    .await?;
-    if locked {
-        return Err(ApiError::new(StatusCode::TOO_MANY_REQUESTS, "locked", "För många försök. Vänta några minuter."));
-    }
-    let ok = [password_hash, pin_hash].iter().flatten().any(|hash| auth::verify_password(secret, hash));
-    if ok {
-        sqlx::query("UPDATE parents SET gate_failures = 0, gate_locked_until = NULL WHERE id = $1").bind(parent_id).execute(&state.pool).await?;
-        Ok(())
-    } else {
-        sqlx::query(
-            "UPDATE parents SET gate_failures = CASE WHEN gate_failures >= 4 THEN 0 ELSE gate_failures + 1 END,
-                gate_locked_until = CASE WHEN gate_failures >= 4 THEN now() + interval '5 minutes' ELSE gate_locked_until END
-             WHERE id = $1",
-        )
-        .bind(parent_id)
-        .execute(&state.pool)
-        .await?;
-        Err(ApiError::new(StatusCode::UNAUTHORIZED, "bad_credentials", "Fel lösenord eller PIN"))
-    }
-}
-
-/// Välj eller byt vuxen-PIN (4–8 siffror). Den första PIN:en kan väljas utan att ange
-/// något annat direkt efter inloggning; annars krävs nuvarande lösenord eller PIN.
-#[utoipa::path(put, path = "/api/v1/account/pin", tag = "account", security(("bearer" = [])), request_body = PinRequest,
-    responses((status = 200, body = Parent), (status = 400, body = crate::error::ErrorBody), (status = 401, body = crate::error::ErrorBody)))]
-pub async fn set_pin(State(state): State<AppState>, auth: AuthParent, Json(req): Json<PinRequest>) -> ApiResult<Json<Parent>> {
-    if !auth::validate_pin(&req.pin) {
-        return Err(ApiError::bad_request("PIN:en ska vara 4–8 siffror"));
-    }
-    let (has_secret,): (bool,) = sqlx::query_as("SELECT password_hash IS NOT NULL OR pin_hash IS NOT NULL FROM parents WHERE id = $1")
-        .bind(auth.parent_id)
-        .fetch_one(&state.pool)
-        .await?;
-    match &req.current {
-        Some(current) => check_password(&state, auth.parent_id, current).await?,
-        None if !has_secret && auth.fresh => {}
-        None => return Err(ApiError::new(StatusCode::UNAUTHORIZED, "bad_credentials", "Ange nuvarande lösenord eller PIN")),
-    }
-    sqlx::query("UPDATE parents SET pin_hash = $1 WHERE id = $2")
-        .bind(auth::hash_password(&req.pin)?)
-        .bind(auth.parent_id)
-        .execute(&state.pool)
-        .await?;
-    Ok(Json(load_parent(&state, auth.parent_id).await?))
-}
-
 /// Hämta kontot.
-#[utoipa::path(get, path = "/api/v1/account", tag = "account", security(("bearer" = [])), responses((status = 200, body = Parent)))]
-pub async fn get_account(State(state): State<AppState>, auth: AuthParent) -> ApiResult<Json<Parent>> {
-    Ok(Json(load_parent(&state, auth.parent_id).await?))
+#[utoipa::path(get, path = "/api/v1/account", tag = "account", security(("bearer" = [])), responses((status = 200, body = Account)))]
+pub async fn get_account(State(state): State<AppState>, auth: AuthAccount) -> ApiResult<Json<Account>> {
+    Ok(Json(load_account(&state, auth.account_id).await?))
 }
 
-/// Ändra inställningar.
+/// Ändra inställningar: språk, namn och åldersgrupp.
 #[utoipa::path(patch, path = "/api/v1/account", tag = "account", security(("bearer" = [])), request_body = UpdateAccountRequest,
-    responses((status = 200, body = Parent)))]
-pub async fn update_account(State(state): State<AppState>, auth: AuthParent, Json(req): Json<UpdateAccountRequest>) -> ApiResult<Json<Parent>> {
+    responses((status = 200, body = Account), (status = 400, body = crate::error::ErrorBody)))]
+pub async fn update_account(State(state): State<AppState>, auth: AuthAccount, Json(req): Json<UpdateAccountRequest>) -> ApiResult<Json<Account>> {
+    let current = load_account(&state, auth.account_id).await?;
     if let Some(l) = &req.help_language {
         check_help_language(l)?;
-        sqlx::query("UPDATE parents SET help_language = $1 WHERE id = $2").bind(l).bind(auth.parent_id).execute(&state.pool).await?;
     }
-    Ok(Json(load_parent(&state, auth.parent_id).await?))
+    let nickname = req.nickname.as_deref().map(clean_nickname).transpose()?;
+    if let Some(a) = &req.age_group {
+        // Samtycke som redan lämnats räcker; annars måste det lämnas nu.
+        check_age(a, req.guardian_consent || current.guardian_consent_at.is_some())?;
+    }
+    sqlx::query(
+        "UPDATE accounts SET help_language = coalesce($1, help_language), nickname = coalesce($2, nickname),
+            age_group = coalesce($3, age_group),
+            guardian_consent_at = CASE WHEN coalesce($3, age_group) = '13plus' THEN guardian_consent_at ELSE coalesce(guardian_consent_at, now()) END
+         WHERE id = $4",
+    )
+    .bind(&req.help_language)
+    .bind(nickname)
+    .bind(&req.age_group)
+    .bind(auth.account_id)
+    .execute(&state.pool)
+    .await?;
+    Ok(Json(load_account(&state, auth.account_id).await?))
 }
 
-/// Radera kontot och ALL data (barnprofiler, framsteg, inspelningar, sessioner). Kan inte ångras.
-/// Kräver lösenordet eller PIN:en.
-#[utoipa::path(delete, path = "/api/v1/account", tag = "account", security(("bearer" = [])), request_body = PasswordRequest,
+/// Radera kontot och ALL data (framsteg, inspelningar, sessioner). Kan inte ångras.
+/// Kräver lösenordet, eller för konton utan lösenord en inloggning de senaste 15 minuterna.
+#[utoipa::path(delete, path = "/api/v1/account", tag = "account", security(("bearer" = [])), request_body = DeleteAccountRequest,
     responses((status = 204), (status = 401, body = crate::error::ErrorBody)))]
-pub async fn delete_account(State(state): State<AppState>, auth: AuthParent, Json(req): Json<PasswordRequest>) -> ApiResult<StatusCode> {
-    check_password(&state, auth.parent_id, &req.password).await?;
-    // ON DELETE CASCADE tar bort sessioner, barn, framsteg och inspelningar.
-    sqlx::query("DELETE FROM parents WHERE id = $1").bind(auth.parent_id).execute(&state.pool).await?;
+pub async fn delete_account(State(state): State<AppState>, auth: AuthAccount, Json(req): Json<DeleteAccountRequest>) -> ApiResult<StatusCode> {
+    let (hash,): (Option<String>,) = sqlx::query_as("SELECT password_hash FROM accounts WHERE id = $1")
+        .bind(auth.account_id)
+        .fetch_one(&state.pool)
+        .await?;
+    match hash {
+        Some(hash) if !req.password.as_deref().is_some_and(|p| auth::verify_password(p, &hash)) => {
+            return Err(ApiError::new(StatusCode::UNAUTHORIZED, "bad_credentials", "Fel lösenord"));
+        }
+        None if !auth.fresh => {
+            return Err(ApiError::new(StatusCode::UNAUTHORIZED, "reauth", "Logga in igen för att radera kontot"));
+        }
+        _ => {}
+    }
+    // ON DELETE CASCADE tar bort sessioner, framsteg, inspelningar och kopplade inloggningar.
+    sqlx::query("DELETE FROM accounts WHERE id = $1").bind(auth.account_id).execute(&state.pool).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
 pub struct ExportEvent {
-    pub child_id: Uuid,
     pub kind: String,
     pub item_id: String,
     pub score: Option<i16>,
@@ -283,29 +286,26 @@ pub struct ExportRecording {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct AccountExport {
     pub exported_at: DateTime<Utc>,
-    pub parent: Parent,
-    pub children: Vec<crate::routes::children::Child>,
+    pub account: Account,
     pub progress_events: Vec<ExportEvent>,
     pub recordings: Vec<ExportRecording>,
 }
 
 /// Dataportabilitet (GDPR art. 20): all lagrad data som JSON.
 #[utoipa::path(get, path = "/api/v1/account/export", tag = "account", security(("bearer" = [])), responses((status = 200, body = AccountExport)))]
-pub async fn export_account(State(state): State<AppState>, auth: AuthParent) -> ApiResult<Json<AccountExport>> {
-    let parent = load_parent(&state, auth.parent_id).await?;
-    let children = crate::routes::children::list_for_parent(&state, auth.parent_id).await?;
+pub async fn export_account(State(state): State<AppState>, auth: AuthAccount) -> ApiResult<Json<AccountExport>> {
+    let account = load_account(&state, auth.account_id).await?;
     let progress_events = sqlx::query_as::<_, ExportEvent>(
-        "SELECT e.child_id, e.kind, e.item_id, e.score, e.local_date, e.created_at FROM progress_events e
-         JOIN children c ON c.id = e.child_id WHERE c.parent_id = $1 ORDER BY e.id",
+        "SELECT kind, item_id, score, local_date, created_at FROM progress_events WHERE account_id = $1 ORDER BY id",
     )
-    .bind(auth.parent_id)
+    .bind(auth.account_id)
     .fetch_all(&state.pool)
     .await?;
     #[allow(clippy::type_complexity)]
     let rows: Vec<(Uuid, Option<String>, Option<String>, Option<String>, String, String, Vec<u8>, DateTime<Utc>)> = sqlx::query_as(
-        "SELECT id, item_id, custom_text, translit, speaker_label, mime_type, audio, created_at FROM recordings WHERE parent_id = $1 ORDER BY created_at",
+        "SELECT id, item_id, custom_text, translit, speaker_label, mime_type, audio, created_at FROM recordings WHERE account_id = $1 ORDER BY created_at",
     )
-    .bind(auth.parent_id)
+    .bind(auth.account_id)
     .fetch_all(&state.pool)
     .await?;
     let recordings = rows
@@ -314,5 +314,5 @@ pub async fn export_account(State(state): State<AppState>, auth: AuthParent) -> 
             id, item_id, custom_text, translit, speaker_label, mime_type, audio_base64: STANDARD.encode(audio), created_at,
         })
         .collect();
-    Ok(Json(AccountExport { exported_at: Utc::now(), parent, children, progress_events, recordings }))
+    Ok(Json(AccountExport { exported_at: Utc::now(), account, progress_events, recordings }))
 }

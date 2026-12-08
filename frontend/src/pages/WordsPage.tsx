@@ -5,11 +5,11 @@ import { Label, ReviewBadge, TopBar } from '../components/common';
 import { FONT_FAMILY } from '../components/TraceCanvas';
 
 export function WordsPage() {
-  const { words, activeChild, play, record, recordings, helpLanguage, tr } = useApp();
+  const { words, account, play, record, recordings, helpLanguage, tr } = useApp();
   const [category, setCategory] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const [missing, setMissing] = useState<string | null>(null);
-  const showTranslit = activeChild?.age_band !== '10-15';
+  const showTranslit = account?.age_group !== '10-12';
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
 
   if (!words) return <main className="page center">…</main>;

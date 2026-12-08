@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../lib/app-context';
-import type { ChildSummary } from '../lib/api';
+import type { ProgressSummary } from '../lib/api';
 import { localDate, toPersianDigits } from '../lib/persian';
 import { pishiJoy, pishiStage } from '../lib/pishi';
 import { ITEMS, isUnlocked, nextItem, toggleItem, useOutfit, type ItemId } from '../lib/wardrobe';
@@ -42,13 +42,13 @@ function ItemIcon({ id }: { id: ItemId }) {
 }
 
 export function WardrobePage() {
-  const { api, activeChild } = useApp();
-  const [summary, setSummary] = useState<ChildSummary | null>(null);
+  const { api, account } = useApp();
+  const [summary, setSummary] = useState<ProgressSummary | null>(null);
   useEffect(() => {
-    if (activeChild) api.summary(activeChild.id, localDate()).then(setSummary).catch(() => setSummary(null));
-  }, [api, activeChild]);
+    if (account) api.summary(localDate()).then(setSummary).catch(() => setSummary(null));
+  }, [api, account]);
   const stars = summary?.stars ?? 0;
-  const [outfit, setOutfit] = useOutfit(activeChild?.id, stars);
+  const [outfit, setOutfit] = useOutfit(account?.id, stars);
   const stage = pishiStage(Math.max(summary?.streak.longest ?? 0, summary?.streak.current ?? 0));
   const joy = pishiJoy(summary?.streak.current ?? 0, summary?.streak.active_today ?? false);
   const next = nextItem(stars);

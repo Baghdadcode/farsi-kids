@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { child, fakeBackend, renderApp, stubMedia, summary } from '../test/harness';
+import { fakeBackend, renderApp, stubMedia, summary } from '../test/harness';
 import { HomePage } from './HomePage';
 import { BuildPage } from './BuildPage';
 import { shuffle, splitLetters } from '../lib/build';
@@ -24,30 +24,38 @@ describe('dokumentet', () => {
 describe('startsidan', () => {
   it('visar inloggning när ingen är inloggad', async () => {
     fakeBackend({ loggedIn: false });
-    renderApp(<HomePage />, { token: '', childId: null });
-    expect(await screen.findByRole('link', { name: /Logga in eller skapa konto/ })).toHaveAttribute('href', '/parent');
+    renderApp(<HomePage />, { token: '' });
+    expect(await screen.findByRole('link', { name: /Kom igång/ })).toHaveAttribute('href', '/account');
+    expect(screen.getByRole('link', { name: /Jag har redan ett konto/ })).toHaveAttribute('href', '/account?login');
   });
 
   it('följer enhetens språk, faller tillbaka på engelska och går att byta', async () => {
     Object.defineProperty(window.navigator, 'languages', { value: ['fa-IR', 'de-DE'], configurable: true });
     try {
       fakeBackend({ loggedIn: false });
-      renderApp(<HomePage />, { token: '', childId: null });
-      expect(await screen.findByRole('link', { name: /Sign in or create an account/ })).toBeInTheDocument();
+      renderApp(<HomePage />, { token: '' });
+      expect(await screen.findByRole('link', { name: /Get started/ })).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Svenska' }));
-      expect(await screen.findByRole('link', { name: /Logga in eller skapa konto/ })).toBeInTheDocument();
+      expect(await screen.findByRole('link', { name: /Kom igång/ })).toBeInTheDocument();
       expect(localStorage.getItem('farsi.lang')).toBe('sv');
     } finally {
       Object.defineProperty(window.navigator, 'languages', { value: ['sv-SE'], configurable: true });
     }
   });
 
-  it('låter barnet välja profil utan inloggning', async () => {
+  it('går rakt till övningarna när man är inloggad (inget profilval)', async () => {
     fakeBackend();
-    renderApp(<HomePage />, { childId: null });
-    await userEvent.click(await screen.findByRole('button', { name: /Sara/ }));
+    renderApp(<HomePage />);
     expect(await screen.findByRole('link', { name: /Mitt album/ })).toBeInTheDocument();
-    expect(localStorage.getItem('farsi.child')).toBe('c1');
+    expect(screen.getByRole('link', { name: 'Mitt konto' })).toHaveTextContent('Sara');
+    expect(screen.queryByRole('button', { name: /Byt profil/ })).not.toBeInTheDocument();
+  });
+
+  it('hälsar utan namn när kontot inte har något', async () => {
+    fakeBackend({ account: { nickname: '' } });
+    renderApp(<HomePage />);
+    await screen.findByRole('link', { name: /Mitt album/ });
+    expect(document.querySelector('.speech .fa')?.textContent?.startsWith('!')).toBe(false);
   });
 
   it('hämtar innehållet bara en gång (ingen omladdningsloop)', async () => {
@@ -59,16 +67,17 @@ describe('startsidan', () => {
     expect(backend.calls.filter((c) => c.path === '/api/v1/account')).toHaveLength(1);
   });
 
-  it('lägger förälder och släktläge bakom "för vuxna" i stället för bland barnens rutor', async () => {
+  it('har kontot och släktläget som små länkar under övningarna, utan vuxenspärr', async () => {
     fakeBackend();
     renderApp(<HomePage />);
     await screen.findByRole('link', { name: /Mitt album/ });
     const nav = screen.getByRole('navigation', { name: 'Övningar' });
-    expect(nav.querySelector('a[href="/parent"]')).toBeNull();
+    expect(nav.querySelector('a[href="/account"]')).toBeNull();
     expect(nav.querySelector('a[href="/family"]')).toBeNull();
-    const grownups = document.querySelector('details.grownups')!;
-    expect(grownups.querySelector('a[href="/parent"]')).not.toBeNull();
-    expect(grownups.querySelector('a[href="/family"]')).not.toBeNull();
+    const more = screen.getByRole('navigation', { name: 'Mer' });
+    expect(more.querySelector('a[href="/account"]')).not.toBeNull();
+    expect(more.querySelector('a[href="/family"]')).not.toBeNull();
+    expect(document.querySelector('details.grownups')).toBeNull();
   });
 
   it('Pishi är kattunge utan serie och fullvuxen efter en vecka', async () => {
@@ -84,7 +93,7 @@ describe('startsidan', () => {
   });
 
   it('visar inte ordlistan och ordbygget (de ingår i lektionerna)', async () => {
-    fakeBackend({ children: [child('10-15')] });
+    fakeBackend({ account: { age_group: '10-12' } });
     renderApp(<HomePage />);
     await screen.findByRole('link', { name: /Mitt album/ });
     expect(screen.queryByRole('link', { name: /کلمه‌سازی/ })).not.toBeInTheDocument();
@@ -107,7 +116,7 @@ describe('ordbygge', () => {
   });
 
   it('rätt ordning bygger ordet och sparas', async () => {
-    const backend = fakeBackend({ children: [child('10-15')] });
+    const backend = fakeBackend({ account: { age_group: '10-12' } });
     stubMedia();
     renderApp(<BuildPage seed={42} />, { route: '/build', path: '/build' });
     await screen.findByTestId('answer');

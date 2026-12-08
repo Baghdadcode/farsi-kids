@@ -4,7 +4,6 @@ import { useApp } from '../lib/app-context';
 import type { Letter, Recording, Word } from '../lib/api';
 import { Label, Sv, TopBar } from '../components/common';
 import { FONT_FAMILY } from '../components/TraceCanvas';
-import { ParentGate } from './ParentPage';
 import { playUrl } from '../lib/audio';
 import { pickMime, recordingSupported } from '../lib/voice';
 
@@ -13,9 +12,9 @@ const MAX_SECONDS = 8;
 
 export { recordingSupported };
 
-/** Släktläge: släktingar spelar in ord på förälderns enhet. */
+/** Släktläge: familj och släkt spelar in ord och bokstavsljud på den som lär sigs enhet. */
 export function FamilyPage() {
-  const { token, parentUnlocked, words, alphabet, recordings, reloadRecordings, api, tr } = useApp();
+  const { token, words, alphabet, recordings, reloadRecordings, api, tr } = useApp();
   const [tab, setTab] = useState<'words' | 'letters'>('words');
   const [speaker, setSpeaker] = useState(() => {
     try {
@@ -25,8 +24,7 @@ export function FamilyPage() {
     }
   });
 
-  if (!token) return <main className="page center"><Link to="/parent"><Sv as="span">{tr("Logga in först", "Sign in first")}</Sv></Link></main>;
-  if (!parentUnlocked) return <ParentGate />;
+  if (!token) return <main className="page center"><Link to="/account"><Sv as="span">{tr("Logga in först", "Sign in first")}</Sv></Link></main>;
   if (!words || !alphabet) return <main className="page center">…</main>;
 
   const saveSpeaker = (s: string) => {
@@ -41,7 +39,7 @@ export function FamilyPage() {
   return (
     <main className="page">
       <TopBar title={<Label k="family" />} />
-      <Sv>{tr("Mormor, faster, morbror … spela in hur ni säger orden hemma. Barnet hör sedan er röst när det trycker på ordet.", "Grandma, aunt, uncle … record how you say the words at home. The learner then hears your voice when they tap the word.")}</Sv>
+      <Sv>{tr("Mormor, faster, morbror … spela in hur ni säger orden hemma. Sedan hörs era röster när man trycker på ordet.", "Grandma, aunt, uncle … record how you say the words at home. The learner then hears your voice when they tap the word.")}</Sv>
       {!recordingSupported() && (
         <Sv className="notice">{tr("Inspelning kräver mikrofon och en säker anslutning (https eller localhost).", "Recording needs a microphone and a secure connection (https or localhost).")}</Sv>
       )}
@@ -57,7 +55,7 @@ export function FamilyPage() {
         </button>
       </div>
       {tab === 'letters' && (
-        <Sv className="muted">{tr("Säg bokstavens namn och ljud, t.ex. \"be – b\". Då kan barnet öva på att höra bokstaven och välja rätt.", "Say the letter's name and sound, e.g. \"be – b\". The learner can then practise hearing the letter and picking it.")}</Sv>
+        <Sv className="muted">{tr("Säg bokstavens namn och ljud, t.ex. \"be – b\". Då går det att öva på att höra bokstaven och välja rätt.", "Say the letter's name and sound, e.g. \"be – b\". The learner can then practise hearing the letter and picking it.")}</Sv>
       )}
       <ul className="record-list">
         {tab === 'words'

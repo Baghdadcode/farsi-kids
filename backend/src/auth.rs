@@ -1,5 +1,5 @@
-//! Inloggning finns bara för kontoinnehavare (13+), med lösenord eller Google/Apple. Barn har ingen egen inloggning; barnläget
-//! körs på den vuxnes enhet med den vuxnes session.
+//! Ett konto per person: den som lär sig loggar in med e-post och lösenord eller med Google/Apple.
+//! Barn under 13 år kan ha ett eget konto med vårdnadshavarens samtycke.
 
 use crate::error::ApiError;
 use crate::AppState;
@@ -15,11 +15,6 @@ use uuid::Uuid;
 
 pub const SESSION_DAYS: i64 = 30;
 pub const MIN_PASSWORD_LEN: usize = 10;
-
-/// Vuxen-PIN: 4–8 siffror. Används för konton utan lösenord (Google/Apple).
-pub fn validate_pin(pin: &str) -> bool {
-    (4..=8).contains(&pin.len()) && pin.bytes().all(|b| b.is_ascii_digit())
-}
 
 pub fn hash_password(password: &str) -> Result<String, ApiError> {
     let salt = SaltString::generate(&mut OsRng);
@@ -55,15 +50,15 @@ pub fn validate_email(email: &str) -> bool {
         && email.len() <= 254 && !email.contains(char::is_whitespace)
 }
 
-/// Inloggad förälder (från `Authorization: Bearer <token>`).
+/// Inloggat konto (från `Authorization: Bearer <token>`).
 #[derive(Debug, Clone, Copy)]
-pub struct AuthParent {
-    pub parent_id: Uuid,
+pub struct AuthAccount {
+    pub account_id: Uuid,
     /// Sessionen skapades för mindre än 15 minuter sedan (användaren har nyss loggat in).
     pub fresh: bool,
 }
 
-impl FromRequestParts<AppState> for AuthParent {
+impl FromRequestParts<AppState> for AuthAccount {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
@@ -74,12 +69,12 @@ impl FromRequestParts<AppState> for AuthParent {
             .ok_or_else(ApiError::unauthorized)?;
         let token = header.strip_prefix("Bearer ").ok_or_else(ApiError::unauthorized)?;
         let row: Option<(Uuid, bool)> = sqlx::query_as(
-            "SELECT parent_id, created_at > now() - interval '15 minutes' FROM sessions WHERE token_hash = $1 AND expires_at > now()",
+            "SELECT account_id, created_at > now() - interval '15 minutes' FROM sessions WHERE token_hash = $1 AND expires_at > now()",
         )
         .bind(hash_token(token))
         .fetch_optional(&state.pool)
         .await?;
-        row.map(|(parent_id, fresh)| AuthParent { parent_id, fresh }).ok_or_else(ApiError::unauthorized)
+        row.map(|(account_id, fresh)| AuthAccount { account_id, fresh }).ok_or_else(ApiError::unauthorized)
     }
 }
 
@@ -116,14 +111,8 @@ mod tests {
     }
 
     #[test]
-    fn pin_validation() {
-        assert!(validate_pin("1234") && validate_pin("12345678"));
-        assert!(!validate_pin("123") && !validate_pin("123456789") && !validate_pin("12a4") && !validate_pin("١٢٣٤"));
-    }
-
-    #[test]
     fn email_validation() {
-        assert!(validate_email("forälder@exempel.se"));
+        assert!(validate_email("sara@exempel.se"));
         assert!(!validate_email("ingen-snabel-a"));
         assert!(!validate_email("a@b"));
         assert!(!validate_email("a b@c.se"));
