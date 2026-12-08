@@ -5,7 +5,7 @@
  * från content/<språk>/path.json) med former, ord, läsning och tal. Varje lektion har
  * 7 frågor. Ett klarat sluttest (90 % rätt) ger stoppets klistermärke och öppnar nästa.
  */
-import type { Alphabet, ChildSummary, HelpLanguage, LearningPath, Letter, Word } from './api';
+import type { Alphabet, ProgressSummary, HelpLanguage, LearningPath, Letter, Word } from './api';
 import { lettersOfWord } from './path';
 
 export type Stage = 'X' | 'M' | 'B' | 'C' | 'D';
@@ -147,7 +147,7 @@ export interface StopProgress {
   best: number | null;
 }
 
-export function roadProgress(road: Stop[], summary: Pick<ChildSummary, 'lessons_done' | 'tests'> | null): StopProgress[] {
+export function roadProgress(road: Stop[], summary: Pick<ProgressSummary, 'lessons_done' | 'tests'> | null): StopProgress[] {
   const done = new Set(summary?.lessons_done ?? []);
   const tests = new Map((summary?.tests ?? []).map((t) => [t.stop, t]));
   let open = true;

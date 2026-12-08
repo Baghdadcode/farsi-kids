@@ -129,7 +129,7 @@ h1.label .fa { font-size: 2.2rem; }
 
 /* Barnets startsida */
 .child-header { display: flex; justify-content: space-between; align-items: center; }
-.child-switch { display: flex; align-items: center; gap: 8px; border: 0; background: none; font-weight: 700; font-size: 1.1rem; }
+.child-switch { display: flex; align-items: center; gap: 8px; border: 0; background: none; font-weight: 700; font-size: 1.1rem; color: inherit; text-decoration: none; min-height: 44px; }
 .badges { display: flex; gap: 12px; font-size: 1.2rem; font-weight: 700; }
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
 .tile {
@@ -340,6 +340,8 @@ h1.label .fa { font-size: 2.2rem; }
 .child-card:nth-child(odd) { transform: rotate(-1.5deg); }
 .child-card:nth-child(even) { transform: rotate(1.5deg); }
 
+.home-links { align-self: center; justify-content: center; }
+.home-links .label { flex-direction: row; gap: 6px; align-items: baseline; }
 .grownups { align-self: center; text-align: center; }
 .grownups summary { list-style: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 16px; border-radius: 999px; border: 2px solid var(--line); color: var(--muted); cursor: pointer; }
 .grownups summary::-webkit-details-marker { display: none; }

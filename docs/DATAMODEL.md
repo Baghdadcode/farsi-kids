@@ -3,7 +3,7 @@
 Två helt separata delar:
 
 1. **Läromedel** (`/content`, JSON-filer): bokstäver, ord, gränssnittstexter, ljud. Versioneras i git, granskas av modersmålstalare, kan bytas utan kodändring. Backend laddar och validerar dem vid start och serverar dem på `/api/v1/content/...`.
-2. **Användardata** (PostgreSQL): föräldrar, sessioner, barnprofiler, framstegshändelser och släktinspelningar. Hänvisar till läromedel med stabila id:n (`letter:alef`, `word:maman`).
+2. **Användardata** (PostgreSQL): konton (ett per person), sessioner, framstegshändelser och släktinspelningar. Hänvisar till läromedel med stabila id:n (`letter:alef`, `word:maman`).
 
 ## Språk
 
@@ -11,7 +11,7 @@ Två helt separata delar:
 
 | fält | exempel | betydelse |
 |---|---|---|
-| `code` | `fa-IR`, `fa-AF`, `tg-TJ` | BCP 47. Barnprofilen har `language_code`. |
+| `code` | `fa-IR`, `fa-AF`, `tg-TJ` | BCP 47. Kontot har `language_code`. |
 | `script` | `Arab`, `Cyrl` | ISO 15924 |
 | `direction` | `rtl`, `ltr` | Tadzjikiska är vänster-till-höger |
 | `digits` | `persian`, `latin` | Vilka siffror som visas |
@@ -66,21 +66,21 @@ Båda filerna är tomma tills texterna kommer från en modersmålstalare.
 ## Databas
 
 ```
-parents ──< sessions
+accounts ──< sessions
    │
-   ├──< children ──< progress_events
+   ├──< progress_events
+   ├──< identities (Google/Apple)
    │
    └──< recordings
 ```
 
-Alla relationer har `ON DELETE CASCADE`, så att radera föräldern raderar allt.
+Alla relationer har `ON DELETE CASCADE`, så att radera kontot raderar allt.
 
 | tabell | innehåll | inte sparat |
 |---|---|---|
-| `parents` | e-post, argon2-hash, hjälpspråk, villkorsversion + tid | namn, adress, telefon |
+| `accounts` | e-post, argon2-hash, valfritt smeknamn, åldersgrupp (`under10`/`10-12`/`13plus`), språk, hjälpspråk, villkorsversion + tid, tid för vårdnadshavarens samtycke (under 13) | riktigt namn, adress, telefon, födelsedatum, bild |
 | `sessions` | SHA-256 av token, utgång (30 dagar) | själva token |
-| `children` | smeknamn, åldersgrupp (`6-9`/`10-15`), språk, emoji, tid för målsmans samtycke | riktigt namn, födelsedatum, bild |
-| `progress_events` | typ, item-id, poäng 0–100, barnets lokala datum | plats, enhet, IP |
+| `progress_events` | typ, item-id, poäng 0–100, personens lokala datum | plats, enhet, IP |
 | `recordings` | ljud (bytea), item-id eller eget ord, talarens etikett | – |
 
 Serier och belöningar **räknas fram** ur `progress_events` vid varje anrop i stället för att lagras.

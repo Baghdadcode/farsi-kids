@@ -56,7 +56,7 @@ fn unique_email() -> String {
 async fn register(app: &axum::Router) -> (String, String) {
     let email = unique_email();
     let (s, v) = call(app, Method::POST, "/api/v1/auth/register", None,
-        Some(json!({"email": email, "password": "ett-langt-losenord", "accept_terms": true, "age_confirmed": true}))).await;
+        Some(json!({"email": email, "password": "ett-langt-losenord", "accept_terms": true, "age_group": "13plus", "nickname": "Sara"}))).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     (v["token"].as_str().unwrap().to_string(), email)
 }
@@ -69,20 +69,22 @@ fn today() -> String {
 async fn registration_requires_terms_and_valid_input() {
     let Some((app, _)) = setup().await else { return };
     let (s, _) = call(&app, Method::POST, "/api/v1/auth/register", None,
-        Some(json!({"email": unique_email(), "password": "ett-langt-losenord", "accept_terms": false, "age_confirmed": true}))).await;
+        Some(json!({"email": unique_email(), "password": "ett-langt-losenord", "accept_terms": false, "age_group": "13plus"}))).await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
     let (s, _) = call(&app, Method::POST, "/api/v1/auth/register", None,
-        Some(json!({"email": unique_email(), "password": "kort", "accept_terms": true, "age_confirmed": true}))).await;
+        Some(json!({"email": unique_email(), "password": "kort", "accept_terms": true, "age_group": "13plus"}))).await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
 
-    // Den som skapar ett konto måste vara 13 år eller äldre.
-    let (s, _) = call(&app, Method::POST, "/api/v1/auth/register", None,
-        Some(json!({"email": unique_email(), "password": "ett-langt-losenord", "accept_terms": true, "age_confirmed": false}))).await;
-    assert_eq!(s, StatusCode::BAD_REQUEST);
+    // Okänd åldersgrupp, och under 13 utan vårdnadshavarens samtycke, avvisas.
+    for (age, guardian) in [("6-9", true), ("10-12", false), ("under10", false)] {
+        let (s, _) = call(&app, Method::POST, "/api/v1/auth/register", None,
+            Some(json!({"email": unique_email(), "password": "ett-langt-losenord", "accept_terms": true, "age_group": age, "guardian_consent": guardian}))).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{age} {guardian}");
+    }
 
     let (_, email) = register(&app).await;
     let (s, _) = call(&app, Method::POST, "/api/v1/auth/register", None,
-        Some(json!({"email": email.to_uppercase(), "password": "ett-langt-losenord", "accept_terms": true, "age_confirmed": true}))).await;
+        Some(json!({"email": email.to_uppercase(), "password": "ett-langt-losenord", "accept_terms": true, "age_group": "13plus"}))).await;
     assert_eq!(s, StatusCode::CONFLICT);
 
     let (s, _) = call(&app, Method::POST, "/api/v1/auth/login", None, Some(json!({"email": email, "password": "fel-losenord!"}))).await;
@@ -90,47 +92,65 @@ async fn registration_requires_terms_and_valid_input() {
     let (s, v) = call(&app, Method::POST, "/api/v1/auth/login", None, Some(json!({"email": email, "password": "ett-langt-losenord"}))).await;
     assert_eq!(s, StatusCode::OK);
     assert!(v["token"].is_string());
+    assert_eq!(v["account"]["nickname"], "Sara");
+    assert_eq!(v["account"]["age_group"], "13plus");
+    assert_eq!(v["account"]["guardian_consent_at"], Value::Null);
 }
 
 #[tokio::test]
-async fn child_requires_guardian_consent_and_is_isolated_between_parents() {
+async fn child_under_13_gets_own_account_with_guardian_consent() {
+    let Some((app, _)) = setup().await else { return };
+    let (s, v) = call(&app, Method::POST, "/api/v1/auth/register", None,
+        Some(json!({"email": unique_email(), "password": "ett-langt-losenord", "accept_terms": true,
+                    "age_group": "under10", "guardian_consent": true, "nickname": "  Nika "}))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["account"]["nickname"], "Nika");
+    assert_eq!(v["account"]["age_group"], "under10");
+    assert!(v["account"]["guardian_consent_at"].is_string());
+    let t = v["token"].as_str().unwrap().to_string();
+
+    // Att byta till 13+ går alltid; tillbaka under 13 går eftersom samtycket redan finns.
+    let (s, me) = call(&app, Method::PATCH, "/api/v1/account", Some(&t), Some(json!({"age_group": "13plus", "nickname": "Nikoo"}))).await;
+    assert_eq!(s, StatusCode::OK, "{me}");
+    assert_eq!((me["age_group"].clone(), me["nickname"].clone()), (json!("13plus"), json!("Nikoo")));
+    let (s, _) = call(&app, Method::PATCH, "/api/v1/account", Some(&t), Some(json!({"age_group": "10-12"}))).await;
+    assert_eq!(s, StatusCode::OK);
+
+    // Ett konto som skapats som 13+ behöver samtycke för att bli under 13.
+    let (t2, _) = register(&app).await;
+    let (s, _) = call(&app, Method::PATCH, "/api/v1/account", Some(&t2), Some(json!({"age_group": "under10"}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, me) = call(&app, Method::PATCH, "/api/v1/account", Some(&t2), Some(json!({"age_group": "under10", "guardian_consent": true}))).await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(me["guardian_consent_at"].is_string());
+}
+
+#[tokio::test]
+async fn progress_is_isolated_between_accounts() {
     let Some((app, _)) = setup().await else { return };
     let (t1, _) = register(&app).await;
     let (t2, _) = register(&app).await;
-
-    let (s, _) = call(&app, Method::POST, "/api/v1/children", Some(&t1),
-        Some(json!({"nickname": "Sara", "age_band": "6-9", "guardian_consent": false}))).await;
-    assert_eq!(s, StatusCode::BAD_REQUEST);
-
-    let (s, child) = call(&app, Method::POST, "/api/v1/children", Some(&t1),
-        Some(json!({"nickname": "Sara", "age_band": "6-9", "guardian_consent": true, "avatar": "🐯"}))).await;
-    assert_eq!(s, StatusCode::CREATED, "{child}");
-    let id = child["id"].as_str().unwrap();
-
-    // En annan förälder kan inte se eller ändra barnet.
-    let (s, _) = call(&app, Method::GET, &format!("/api/v1/children/{id}/summary"), Some(&t2), None).await;
-    assert_eq!(s, StatusCode::NOT_FOUND);
-    let (s, _) = call(&app, Method::DELETE, &format!("/api/v1/children/{id}"), Some(&t2), None).await;
-    assert_eq!(s, StatusCode::NOT_FOUND);
-    let (_, list) = call(&app, Method::GET, "/api/v1/children", Some(&t2), None).await;
-    assert_eq!(list.as_array().unwrap().len(), 0);
+    let (s, _) = call(&app, Method::POST, "/api/v1/progress/events", Some(&t1),
+        Some(json!({"kind": "letter_traced", "item_id": "letter:alef", "score": 90, "local_date": today()}))).await;
+    assert_eq!(s, StatusCode::CREATED);
+    let (_, sum) = call(&app, Method::GET, "/api/v1/progress/summary", Some(&t2), None).await;
+    assert_eq!(sum["letters_traced"], json!([]));
+    let (_, sum) = call(&app, Method::GET, "/api/v1/progress/summary", Some(&t1), None).await;
+    assert_eq!(sum["letters_traced"], json!(["alef"]));
 
     // Utan inloggning: 401.
-    let (s, _) = call(&app, Method::GET, "/api/v1/children", None, None).await;
+    let (s, _) = call(&app, Method::GET, "/api/v1/progress/summary", None, None).await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
-async fn progress_for_8_letters_and_20_words_shows_in_parent_summary() {
+async fn progress_for_8_letters_and_20_words_shows_in_summary() {
     let Some((app, _)) = setup().await else { return };
     let (t, _) = register(&app).await;
-    let (_, child) = call(&app, Method::POST, "/api/v1/children", Some(&t),
-        Some(json!({"nickname": "Dariush", "age_band": "10-15", "guardian_consent": true}))).await;
-    let id = child["id"].as_str().unwrap().to_string();
 
     let letters = ["alef", "be", "pe", "te", "se", "jim", "che", "he-jimi"];
     for l in letters.iter().rev() {
-        let (s, v) = call(&app, Method::POST, &format!("/api/v1/children/{id}/events"), Some(&t),
+        let (s, v) = call(&app, Method::POST, "/api/v1/progress/events", Some(&t),
             Some(json!({"kind": "letter_traced", "item_id": format!("letter:{l}"), "score": 80, "local_date": today()}))).await;
         assert_eq!(s, StatusCode::CREATED, "{v}");
     }
@@ -138,7 +158,7 @@ async fn progress_for_8_letters_and_20_words_shows_in_parent_summary() {
     let word_ids: Vec<String> = words["words"].as_array().unwrap().iter().map(|w| w["id"].as_str().unwrap().to_string()).collect();
     assert!(word_ids.len() >= 20);
     for w in word_ids.iter().take(20) {
-        let (s, _) = call(&app, Method::POST, &format!("/api/v1/children/{id}/events"), Some(&t),
+        let (s, _) = call(&app, Method::POST, "/api/v1/progress/events", Some(&t),
             Some(json!({"kind": "word_heard", "item_id": format!("word:{w}"), "local_date": today()}))).await;
         assert_eq!(s, StatusCode::CREATED);
     }
@@ -150,11 +170,11 @@ async fn progress_for_8_letters_and_20_words_shows_in_parent_summary() {
         json!({"kind": "letter_traced", "item_id": "letter:alef", "score": 101, "local_date": today()}),
         json!({"kind": "letter_traced", "item_id": "letter:alef", "local_date": "2020-01-01"}),
     ] {
-        let (s, _) = call(&app, Method::POST, &format!("/api/v1/children/{id}/events"), Some(&t), Some(bad)).await;
+        let (s, _) = call(&app, Method::POST, "/api/v1/progress/events", Some(&t), Some(bad)).await;
         assert_eq!(s, StatusCode::BAD_REQUEST);
     }
 
-    let (s, sum) = call(&app, Method::GET, &format!("/api/v1/children/{id}/summary?today={}", today()), Some(&t), None).await;
+    let (s, sum) = call(&app, Method::GET, &format!("/api/v1/progress/summary?today={}", today()), Some(&t), None).await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(sum["letters_traced"], json!(letters), "bokstäver i alfabetisk ordning");
     assert_eq!(sum["words_heard"].as_array().unwrap().len(), 20);
@@ -172,25 +192,22 @@ async fn progress_for_8_letters_and_20_words_shows_in_parent_summary() {
 async fn recall_answers_build_memory_and_stars() {
     let Some((app, _)) = setup().await else { return };
     let (t, _) = register(&app).await;
-    let (_, child) = call(&app, Method::POST, "/api/v1/children", Some(&t),
-        Some(json!({"nickname": "Nika", "age_band": "6-9", "guardian_consent": true}))).await;
-    let id = child["id"].as_str().unwrap().to_string();
     let post = |item: &str, score: i64| json!({"kind": "recall", "item_id": item, "score": score, "local_date": today()});
 
     for (item, score) in [("word:nan", 100), ("word:nan", 100), ("letter:be", 0), ("word:baba", 0), ("word:baba", 100)] {
-        let (s, v) = call(&app, Method::POST, &format!("/api/v1/children/{id}/events"), Some(&t), Some(post(item, score))).await;
+        let (s, v) = call(&app, Method::POST, "/api/v1/progress/events", Some(&t), Some(post(item, score))).await;
         assert_eq!(s, StatusCode::CREATED, "{v}");
     }
-    let (s, _) = call(&app, Method::POST, &format!("/api/v1/children/{id}/events"), Some(&t),
+    let (s, _) = call(&app, Method::POST, "/api/v1/progress/events", Some(&t),
         Some(json!({"kind": "word_spoken", "item_id": "word:nan", "score": 100, "local_date": today()}))).await;
     assert_eq!(s, StatusCode::CREATED);
     for bad in [post("word:nan", 50), post("story:x", 100),
         json!({"kind": "word_spoken", "item_id": "letter:be", "local_date": today()}), json!({"kind": "recall", "item_id": "word:nan", "local_date": today()})] {
-        let (s, _) = call(&app, Method::POST, &format!("/api/v1/children/{id}/events"), Some(&t), Some(bad)).await;
+        let (s, _) = call(&app, Method::POST, "/api/v1/progress/events", Some(&t), Some(bad)).await;
         assert_eq!(s, StatusCode::BAD_REQUEST);
     }
 
-    let (s, sum) = call(&app, Method::GET, &format!("/api/v1/children/{id}/summary?today={}", today()), Some(&t), None).await;
+    let (s, sum) = call(&app, Method::GET, &format!("/api/v1/progress/summary?today={}", today()), Some(&t), None).await;
     assert_eq!(s, StatusCode::OK);
     let memory = sum["memory"].as_array().unwrap();
     let get = |item: &str| memory.iter().find(|m| m["item_id"] == item).unwrap().clone();
@@ -214,23 +231,20 @@ async fn recall_answers_build_memory_and_stars() {
 async fn road_lessons_and_tests_give_stickers() {
     let Some((app, _)) = setup().await else { return };
     let (t, _) = register(&app).await;
-    let (_, child) = call(&app, Method::POST, "/api/v1/children", Some(&t),
-        Some(json!({"nickname": "Nika", "age_band": "6-9", "guardian_consent": true}))).await;
-    let id = child["id"].as_str().unwrap().to_string();
-    let url = format!("/api/v1/children/{id}/events");
+    let url = "/api/v1/progress/events";
     let ev = |kind: &str, item: &str, score: Option<i64>| json!({"kind": kind, "item_id": item, "score": score, "local_date": today()});
     for body in [ev("lesson_done", "lesson:alef:1", Some(100)), ev("lesson_done", "lesson:zebar:3", Some(80)),
         ev("recall", "mark:zebar", Some(100)), ev("test_done", "test:alef", Some(85)), ev("test_done", "test:alef", Some(90)),
         ev("test_done", "test:be", Some(60))] {
-        let (s, v) = call(&app, Method::POST, &url, Some(&t), Some(body)).await;
+        let (s, v) = call(&app, Method::POST, url, Some(&t), Some(body)).await;
         assert_eq!(s, StatusCode::CREATED, "{v}");
     }
     for bad in [ev("lesson_done", "lesson:alef:12", None), ev("lesson_done", "lesson:xyz:1", None), ev("lesson_done", "test:alef", None),
         ev("test_done", "test:alef", None), ev("test_done", "lesson:alef:1", Some(100)), ev("recall", "mark:sukun", Some(100))] {
-        let (s, _) = call(&app, Method::POST, &url, Some(&t), Some(bad)).await;
+        let (s, _) = call(&app, Method::POST, url, Some(&t), Some(bad)).await;
         assert_eq!(s, StatusCode::BAD_REQUEST);
     }
-    let (_, sum) = call(&app, Method::GET, &format!("/api/v1/children/{id}/summary?today={}", today()), Some(&t), None).await;
+    let (_, sum) = call(&app, Method::GET, &format!("/api/v1/progress/summary?today={}", today()), Some(&t), None).await;
     assert_eq!(sum["lessons_done"], json!(["alef:1", "zebar:3"]));
     assert_eq!(sum["tests"], json!([{"stop": "alef", "best": 90, "passed": true}, {"stop": "be", "best": 60, "passed": false}]));
     assert_eq!(sum["stars"], 6, "ett klistermärke (5) och ett vokaltecken i minnet (1)");
@@ -252,10 +266,7 @@ fn multipart(fields: &[(&str, &str)], audio: &[u8]) -> (String, Vec<u8>) {
 async fn family_recordings_export_and_delete_everything() {
     let Some((app, pool)) = setup().await else { return };
     let (t, email) = register(&app).await;
-    let (_, child) = call(&app, Method::POST, "/api/v1/children", Some(&t),
-        Some(json!({"nickname": "Mina", "age_band": "6-9", "guardian_consent": true}))).await;
-    let child_id = child["id"].as_str().unwrap().to_string();
-    call(&app, Method::POST, &format!("/api/v1/children/{child_id}/events"), Some(&t),
+    call(&app, Method::POST, "/api/v1/progress/events", Some(&t),
         Some(json!({"kind": "word_heard", "item_id": "word:maman", "local_date": today()}))).await;
 
     let (ct, body) = multipart(&[("speaker_label", "Khale Mina"), ("item_id", "word:khale")], b"OggS-fake-audio");
@@ -283,8 +294,7 @@ async fn family_recordings_export_and_delete_everything() {
 
     let (s, export) = call(&app, Method::GET, "/api/v1/account/export", Some(&t), None).await;
     assert_eq!(s, StatusCode::OK);
-    assert_eq!(export["parent"]["email"], email);
-    assert_eq!(export["children"].as_array().unwrap().len(), 1);
+    assert_eq!(export["account"]["email"], email);
     assert_eq!(export["progress_events"].as_array().unwrap().len(), 1);
     assert_eq!(export["recordings"].as_array().unwrap().len(), 1);
     assert!(!export.to_string().contains("password_hash") && !export.to_string().contains("$argon2"), "lösenordshash får inte exporteras");
@@ -296,15 +306,14 @@ async fn family_recordings_export_and_delete_everything() {
     let (s, _) = call(&app, Method::DELETE, "/api/v1/account", Some(&t), Some(json!({"password": "ett-langt-losenord"}))).await;
     assert_eq!(s, StatusCode::NO_CONTENT);
 
-    let child_uuid = uuid::Uuid::parse_str(&child_id).unwrap();
+    let account_uuid = uuid::Uuid::parse_str(export["account"]["id"].as_str().unwrap()).unwrap();
     let rec_uuid = uuid::Uuid::parse_str(&rec_id).unwrap();
-    let left: (i64, i64, i64, i64) = sqlx::query_as(
-        "SELECT (SELECT count(*) FROM parents WHERE lower(email) = lower($1)),
-                (SELECT count(*) FROM children WHERE id = $2),
-                (SELECT count(*) FROM progress_events WHERE child_id = $2),
+    let left: (i64, i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM accounts WHERE lower(email) = lower($1)),
+                (SELECT count(*) FROM progress_events WHERE account_id = $2),
                 (SELECT count(*) FROM recordings WHERE id = $3)")
-        .bind(&email).bind(child_uuid).bind(rec_uuid).fetch_one(&pool).await.unwrap();
-    assert_eq!(left, (0, 0, 0, 0), "allt ska vara raderat");
+        .bind(&email).bind(account_uuid).bind(rec_uuid).fetch_one(&pool).await.unwrap();
+    assert_eq!(left, (0, 0, 0), "allt ska vara raderat");
 
     let (s, _) = call(&app, Method::GET, "/api/v1/account", Some(&t), None).await;
     assert_eq!(s, StatusCode::UNAUTHORIZED, "sessionen ska vara borta");
@@ -321,33 +330,6 @@ async fn content_and_openapi_are_public() {
     let (s, v) = call(&app, Method::GET, "/api/openapi.json", None, None).await;
     assert_eq!(s, StatusCode::OK);
     assert!(v["openapi"].as_str().unwrap().starts_with("3."));
-}
-
-#[tokio::test]
-async fn account_holder_can_learn_on_own_profile_without_guardian_consent() {
-    let Some((app, _)) = setup().await else { return };
-    let (t, _) = register(&app).await;
-
-    let (s, me) = call(&app, Method::POST, "/api/v1/children", Some(&t),
-        Some(json!({"nickname": "Bamdad", "age_band": "adult"}))).await;
-    assert_eq!(s, StatusCode::CREATED, "{me}");
-    assert_eq!(me["age_band"], "adult");
-    let id = me["id"].as_str().unwrap().to_string();
-
-    // En egen profil kan inte göras om till en barnprofil (som kräver samtycke), eller tvärtom.
-    let (s, _) = call(&app, Method::PATCH, &format!("/api/v1/children/{id}"), Some(&t), Some(json!({"age_band": "6-9"}))).await;
-    assert_eq!(s, StatusCode::BAD_REQUEST);
-    let (_, kid) = call(&app, Method::POST, "/api/v1/children", Some(&t),
-        Some(json!({"nickname": "Sara", "age_band": "6-9", "guardian_consent": true}))).await;
-    let kid_id = kid["id"].as_str().unwrap().to_string();
-    let (s, _) = call(&app, Method::PATCH, &format!("/api/v1/children/{kid_id}"), Some(&t), Some(json!({"age_band": "adult"}))).await;
-    assert_eq!(s, StatusCode::BAD_REQUEST);
-    let (s, _) = call(&app, Method::PATCH, &format!("/api/v1/children/{kid_id}"), Some(&t), Some(json!({"age_band": "10-15"}))).await;
-    assert_eq!(s, StatusCode::OK);
-
-    let (s, v) = call(&app, Method::POST, &format!("/api/v1/children/{id}/events"), Some(&t),
-        Some(json!({"kind": "letter_traced", "item_id": "letter:alef", "score": 90, "local_date": today()}))).await;
-    assert_eq!(s, StatusCode::CREATED, "{v}");
 }
 
 // ---------- Inloggning med Google/Apple mot en låtsasleverantör ----------
@@ -432,14 +414,18 @@ fn query_param(url: &str, key: &str) -> String {
 
 /// Hela inloggningen: start → (leverantören) → callback. Returnerar fragmentet i adressen tillbaka till appen.
 async fn oauth_sign_in(app: &axum::Router, consent: bool, sub: &str, email: &str, verified: bool) -> String {
-    let (s, to_provider) = redirect(app, Request::get(format!("/api/v1/auth/oauth/google/start?consent={consent}&lang=en")).body(Body::empty()).unwrap()).await;
+    oauth_sign_in_with(app, &format!("consent={consent}&lang=en"), sub, email, verified).await
+}
+
+async fn oauth_sign_in_with(app: &axum::Router, query: &str, sub: &str, email: &str, verified: bool) -> String {
+    let (s, to_provider) = redirect(app, Request::get(format!("/api/v1/auth/oauth/google/start?{query}")).body(Body::empty()).unwrap()).await;
     assert_eq!(s, StatusCode::SEE_OTHER);
     assert!(to_provider.starts_with("https://accounts.google.com/"), "{to_provider}");
     let code = fake_provider::code(sub, email, verified, &query_param(&to_provider, "nonce"), &query_param(&to_provider, "code_challenge"));
     let state = query_param(&to_provider, "state");
     let (s, back) = redirect(app, Request::get(format!("/api/v1/auth/oauth/google/callback?code={code}&state={state}")).body(Body::empty()).unwrap()).await;
     assert_eq!(s, StatusCode::SEE_OTHER);
-    let fragment = back.strip_prefix("https://app.test/parent#").unwrap_or_else(|| panic!("fel adress: {back}"));
+    let fragment = back.strip_prefix("https://app.test/account#").unwrap_or_else(|| panic!("fel adress: {back}"));
     fragment.to_string()
 }
 
@@ -457,7 +443,7 @@ async fn sign_in_with_google_creates_account_only_with_consent() {
 
     let sub = uuid::Uuid::new_v4().to_string();
     let email = unique_email();
-    // Utan bekräftad 13+/villkor skapas inget konto.
+    // Utan godkända villkor skapas inget konto.
     assert_eq!(oauth_sign_in(&app, false, &sub, &email, true).await, "oauth_error=needs_consent");
 
     let t = token_from(&oauth_sign_in(&app, true, &sub, &email.to_uppercase(), true).await);
@@ -465,7 +451,8 @@ async fn sign_in_with_google_creates_account_only_with_consent() {
     assert_eq!(s, StatusCode::OK);
     assert_eq!(me["email"], email.as_str());
     assert_eq!(me["help_language"], "en");
-    assert_eq!((me["has_password"].clone(), me["has_pin"].clone(), me["providers"].clone()), (json!(false), json!(false), json!(["google"])));
+    assert_eq!((me["has_password"].clone(), me["providers"].clone()), (json!(false), json!(["google"])));
+    assert_eq!(me["age_group"], "13plus");
 
     // Nästa gång räcker det att logga in (samma konto, inget nytt samtycke behövs).
     let t2 = token_from(&oauth_sign_in(&app, false, &sub, &email, true).await);
@@ -487,17 +474,17 @@ async fn sign_in_rejects_replayed_state_wrong_nonce_and_cancel() {
     // Fel nonce (t.ex. en ID-token från en annan inloggning) godkänns inte.
     let code = fake_provider::code("s1", &unique_email(), true, "annan-nonce", &challenge);
     let (_, back) = redirect(&app, Request::get(format!("/api/v1/auth/oauth/google/callback?code={code}&state={state}")).body(Body::empty()).unwrap()).await;
-    assert_eq!(back, "https://app.test/parent#oauth_error=failed");
+    assert_eq!(back, "https://app.test/account#oauth_error=failed");
     // State kan bara användas en gång.
     let code = fake_provider::code("s1", &unique_email(), true, &query_param(&to_provider, "nonce"), &challenge);
     let (_, back) = redirect(&app, Request::get(format!("/api/v1/auth/oauth/google/callback?code={code}&state={state}")).body(Body::empty()).unwrap()).await;
-    assert_eq!(back, "https://app.test/parent#oauth_error=expired");
+    assert_eq!(back, "https://app.test/account#oauth_error=expired");
     // Avbrutet hos leverantören (Apple skickar svaret som formulär).
     let req = Request::post("/api/v1/auth/oauth/google/callback")
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
         .body(Body::from("error=user_cancelled_authorize&state=x")).unwrap();
     let (s, back) = redirect(&app, req).await;
-    assert_eq!((s, back.as_str()), (StatusCode::SEE_OTHER, "https://app.test/parent#oauth_error=cancelled"));
+    assert_eq!((s, back.as_str()), (StatusCode::SEE_OTHER, "https://app.test/account#oauth_error=cancelled"));
 }
 
 #[tokio::test]
@@ -513,42 +500,30 @@ async fn google_links_to_existing_account_only_with_verified_email() {
 }
 
 #[tokio::test]
-async fn grown_up_pin_guards_account_without_password() {
+async fn google_sign_up_under_13_needs_guardian_consent() {
     let Some((app, _)) = setup_oauth().await else { return };
-    let t = token_from(&oauth_sign_in(&app, true, &uuid::Uuid::new_v4().to_string(), &unique_email(), true).await);
-    let (s, _) = call(&app, Method::POST, "/api/v1/auth/verify", Some(&t), Some(json!({"password": ""}))).await;
-    assert_eq!(s, StatusCode::UNAUTHORIZED);
-
-    let (s, _) = call(&app, Method::PUT, "/api/v1/account/pin", Some(&t), Some(json!({"pin": "12"}))).await;
+    // Utan samtycke avvisas starten direkt.
+    let (s, _) = call(&app, Method::GET, "/api/v1/auth/oauth/google/start?consent=true&age=10-12", None, None).await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
-    // Första PIN:en direkt efter inloggning.
-    let (s, me) = call(&app, Method::PUT, "/api/v1/account/pin", Some(&t), Some(json!({"pin": "2468"}))).await;
-    assert_eq!(s, StatusCode::OK, "{me}");
-    assert_eq!(me["has_pin"], true);
-    // Att byta PIN kräver den gamla.
-    let (s, _) = call(&app, Method::PUT, "/api/v1/account/pin", Some(&t), Some(json!({"pin": "1111"}))).await;
-    assert_eq!(s, StatusCode::UNAUTHORIZED);
-    let (s, _) = call(&app, Method::PUT, "/api/v1/account/pin", Some(&t), Some(json!({"pin": "1357", "current": "2468"}))).await;
-    assert_eq!(s, StatusCode::OK);
-
-    let (s, _) = call(&app, Method::POST, "/api/v1/auth/verify", Some(&t), Some(json!({"password": "1357"}))).await;
-    assert_eq!(s, StatusCode::NO_CONTENT);
-    // Efter 5 fel låses spärren, även för rätt PIN.
-    for _ in 0..5 {
-        let (s, _) = call(&app, Method::POST, "/api/v1/auth/verify", Some(&t), Some(json!({"password": "0000"}))).await;
-        assert_eq!(s, StatusCode::UNAUTHORIZED);
-    }
-    let (s, _) = call(&app, Method::POST, "/api/v1/auth/verify", Some(&t), Some(json!({"password": "1357"}))).await;
-    assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
+    let t = token_from(&oauth_sign_in_with(&app, "consent=true&age=10-12&guardian=true&name=Dara", &uuid::Uuid::new_v4().to_string(), &unique_email(), true).await);
+    let (_, me) = call(&app, Method::GET, "/api/v1/account", Some(&t), None).await;
+    assert_eq!((me["age_group"].clone(), me["nickname"].clone()), (json!("10-12"), json!("Dara")));
+    assert!(me["guardian_consent_at"].is_string());
 }
 
 #[tokio::test]
-async fn account_without_password_is_deleted_with_pin() {
+async fn account_without_password_is_deleted_after_fresh_sign_in() {
     let Some((app, pool)) = setup_oauth().await else { return };
     let sub = uuid::Uuid::new_v4().to_string();
     let t = token_from(&oauth_sign_in(&app, true, &sub, &unique_email(), true).await);
-    call(&app, Method::PUT, "/api/v1/account/pin", Some(&t), Some(json!({"pin": "8642"}))).await;
-    let (s, _) = call(&app, Method::DELETE, "/api/v1/account", Some(&t), Some(json!({"password": "8642"}))).await;
+    // En gammal session räcker inte.
+    sqlx::query("UPDATE sessions SET created_at = now() - interval '1 hour' WHERE token_hash = $1")
+        .bind(farsi_backend::auth::hash_token(&t)).execute(&pool).await.unwrap();
+    let (s, v) = call(&app, Method::DELETE, "/api/v1/account", Some(&t), Some(json!({}))).await;
+    assert_eq!((s, v["error"].clone()), (StatusCode::UNAUTHORIZED, json!("reauth")));
+
+    let t = token_from(&oauth_sign_in(&app, false, &sub, "", true).await);
+    let (s, _) = call(&app, Method::DELETE, "/api/v1/account", Some(&t), Some(json!({}))).await;
     assert_eq!(s, StatusCode::NO_CONTENT);
     let (n,): (i64,) = sqlx::query_as("SELECT count(*) FROM identities WHERE subject = $1").bind(&sub).fetch_one(&pool).await.unwrap();
     assert_eq!(n, 0, "kopplingen till Google raderas med kontot");

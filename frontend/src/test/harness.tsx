@@ -8,22 +8,17 @@ import ui from '../../../content/ui.json';
 import path from '../../../content/fa-IR/path.json';
 import { AppProvider } from '../lib/app-context';
 import type { OAuthReturn } from '../lib/oauth-return';
-import type { Child, ChildSummary, Parent, Recording, Sentence, Story } from '../lib/api';
+import type { Account, AgeGroup, ProgressSummary, Recording, Sentence, Story } from '../lib/api';
 
-export const parent: Parent = {
-  id: 'p1', email: 'f@exempel.se', help_language: 'sv', terms_version: 'v1',
-  terms_accepted_at: '2026-11-19T00:00:00Z', created_at: '2026-11-19T00:00:00Z',
-  has_password: true, has_pin: false, providers: [],
-};
-
-export const child = (age_band: '6-9' | '10-15' = '6-9'): Child => ({
-  id: 'c1', nickname: 'Sara', age_band, language_code: 'fa-IR', avatar: '🐯',
-  guardian_consent_at: '2026-11-19T00:00:00Z', consent_version: 'v1', created_at: '2026-11-19T00:00:00Z',
+export const account = (age_group: AgeGroup = 'under10', over: Partial<Account> = {}): Account => ({
+  id: 'a1', email: 'sara@exempel.se', nickname: 'Sara', age_group, language_code: 'fa-IR', help_language: 'sv',
+  terms_version: 'v1', terms_accepted_at: '2026-11-19T00:00:00Z',
+  guardian_consent_at: age_group === '13plus' ? null : '2026-11-19T00:00:00Z', created_at: '2026-11-19T00:00:00Z',
+  has_password: true, providers: [], ...over,
 });
 
-export function summary(over: Partial<ChildSummary> = {}): ChildSummary {
+export function summary(over: Partial<ProgressSummary> = {}): ProgressSummary {
   return {
-    child: child(),
     streak: { current: 3, longest: 5, active_today: true },
     stars: 28,
     rewards: [
@@ -57,10 +52,9 @@ type Handler = (call: Call) => unknown;
 /** Fejkad backend: innehåll från /content, användardata från `overrides`. */
 export function fakeBackend(opts: {
   loggedIn?: boolean;
-  parent?: Partial<Parent>;
+  account?: Partial<Account>;
   providers?: { google: boolean; apple: boolean };
-  children?: Child[];
-  summary?: ChildSummary;
+  summary?: ProgressSummary;
   recordings?: Recording[];
   sentences?: Sentence[];
   stories?: Story[];
@@ -74,13 +68,11 @@ export function fakeBackend(opts: {
     'GET /api/v1/content/fa-IR/path': () => path,
     'GET /api/v1/content/fa-IR/sentences': () => ({ language: 'fa-IR', sentences: opts.sentences ?? [] }),
     'GET /api/v1/content/fa-IR/stories': () => ({ language: 'fa-IR', stories: opts.stories ?? [] }),
-    'GET /api/v1/account': () => (opts.loggedIn === false ? { status: 401 } : { ...parent, ...opts.parent }),
+    'GET /api/v1/account': () => (opts.loggedIn === false ? { status: 401 } : account(opts.account?.age_group ?? 'under10', opts.account)),
     'GET /api/v1/auth/providers': () => opts.providers ?? { google: false, apple: false },
-    'GET /api/v1/children': () => opts.children ?? [child()],
     'GET /api/v1/recordings': () => opts.recordings ?? [],
-    'GET /api/v1/children/c1/summary': () => opts.summary ?? summary({ letters_traced: [], words_heard: [], stars: 0 }),
-    'POST /api/v1/children/c1/events': () => ({ status: 201 }),
-    'POST /api/v1/auth/verify': () => ({ status: 204 }),
+    'GET /api/v1/progress/summary': () => opts.summary ?? summary({ letters_traced: [], words_heard: [], stars: 0 }),
+    'POST /api/v1/progress/events': () => ({ status: 201 }),
     ...opts.overrides,
   };
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -105,9 +97,8 @@ export function fakeBackend(opts: {
   return { calls, fetch };
 }
 
-export function renderApp(ui: ReactNode, { route = '/', path = '/', token = 'tok', childId = 'c1' as string | null, oauthReturn = undefined as OAuthReturn | undefined } = {}) {
+export function renderApp(ui: ReactNode, { route = '/', path = '/', token = 'tok', oauthReturn = undefined as OAuthReturn | undefined } = {}) {
   if (token) localStorage.setItem('farsi.token', token);
-  if (childId) localStorage.setItem('farsi.child', childId);
   return render(
     <MemoryRouter initialEntries={[route]}>
       <AppProvider oauthReturn={oauthReturn}>

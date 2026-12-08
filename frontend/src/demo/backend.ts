@@ -3,7 +3,7 @@
  * sida (GitHub Pages) utan server och databas.
  *
  * Den fångar appens anrop till `/api/v1/...` och svarar som den riktiga backenden.
- * Läromedlet kommer från `content/` vid byggtid. Konton, profiler och framsteg
+ * Läromedlet kommer från `content/` vid byggtid. Konton och framsteg
  * sparas bara i den här webbläsaren (localStorage); inget skickas någonstans.
  * Släktlägets inspelningar finns bara kvar tills sidan laddas om.
  *
@@ -53,18 +53,42 @@ const HAS_ROAD = Boolean(pathFile);
 
 // ---- Lagrad demodata ------------------------------------------------------------------
 
-interface DemoParent {
-  id: string; email: string; help_language: 'sv' | 'en'; has_pin: boolean; created_at: string;
-}
-interface DemoChild {
-  id: string; nickname: string; age_band: string; avatar: string; created_at: string;
+/** Ett konto per person, som i den riktiga backenden. */
+interface DemoAccount {
+  id: string; email: string; nickname: string; age_group: string; guardian_consent_at: string | null;
+  help_language: 'sv' | 'en'; created_at: string;
 }
 interface DemoEvent { kind: string; item_id: string; score: number | null; local_date: string; at: number }
 interface State {
-  parents: Record<string, DemoParent>;
+  /** Version 2: ett konto per person (version 1 hade profiler under kontot). */
+  version: 2;
+  accounts: Record<string, DemoAccount>;
   tokens: Record<string, string>;
-  children: Record<string, DemoChild & { parent_id: string }>;
+  /** Framsteg per konto. */
   events: Record<string, DemoEvent[]>;
+}
+
+/** Demodata från före "ett konto per person": kontots egen profil (annars den äldsta) behålls. */
+interface OldState {
+  parents?: Record<string, { id: string; email: string; help_language: 'sv' | 'en'; created_at: string }>;
+  tokens?: Record<string, string>;
+  children?: Record<string, { id: string; parent_id: string; nickname: string; age_band: string; created_at: string }>;
+  events?: Record<string, DemoEvent[]>;
+}
+function migrate(old: OldState): State {
+  const next: State = { version: 2, accounts: {}, tokens: old.tokens ?? {}, events: {} };
+  for (const p of Object.values(old.parents ?? {})) {
+    const kids = Object.values(old.children ?? {}).filter((c) => c.parent_id === p.id)
+      .sort((a, b) => Number(b.age_band === 'adult') - Number(a.age_band === 'adult') || (a.created_at < b.created_at ? -1 : 1));
+    const kept = kids[0];
+    const age_group = !kept || kept.age_band === 'adult' ? '13plus' : kept.age_band === '6-9' ? 'under10' : '10-12';
+    next.accounts[p.id] = {
+      id: p.id, email: p.email, nickname: kept?.nickname ?? '', age_group,
+      guardian_consent_at: age_group === '13plus' ? null : kept!.created_at, help_language: p.help_language, created_at: p.created_at,
+    };
+    if (kept) next.events[p.id] = old.events?.[kept.id] ?? [];
+  }
+  return next;
 }
 
 const STORE_KEY = 'farsi.demo';
@@ -72,11 +96,14 @@ const STORE_KEY = 'farsi.demo';
 function loadState(): State {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return JSON.parse(raw) as State;
+    if (raw) {
+      const parsed = JSON.parse(raw) as State | OldState;
+      return 'version' in parsed && parsed.version === 2 ? parsed : migrate(parsed as OldState);
+    }
   } catch {
     /* tomt eller blockerat */
   }
-  return { parents: {}, tokens: {}, children: {}, events: {} };
+  return { version: 2, accounts: {}, tokens: {}, events: {} };
 }
 let state = loadState();
 function save() {
@@ -88,36 +115,60 @@ function save() {
 }
 
 interface DemoRecording {
-  id: string; parent_id: string; language_code: string; item_id: string | null; custom_text: string | null;
+  id: string; account_id: string; language_code: string; item_id: string | null; custom_text: string | null;
   translit: string | null; speaker_label: string; mime_type: string; created_at: string; blob: Blob;
 }
 const recordings: DemoRecording[] = [];
 
 const uuid = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
-const TERMS = { terms_version: '2026-11-19', consent_version: '2026-11-19' };
+const TERMS_VERSION = '2026-11-19';
+const AGE_GROUPS = ['under10', '10-12', '13plus'];
 
-const parentView = (p: DemoParent) => ({
-  id: p.id, email: p.email, help_language: p.help_language, terms_version: TERMS.terms_version,
-  terms_accepted_at: p.created_at, created_at: p.created_at, has_password: true, has_pin: p.has_pin, providers: [],
+const accountView = (a: DemoAccount) => ({
+  id: a.id, email: a.email, nickname: a.nickname, age_group: a.age_group, language_code: LANG, help_language: a.help_language,
+  terms_version: TERMS_VERSION, terms_accepted_at: a.created_at, guardian_consent_at: a.guardian_consent_at,
+  created_at: a.created_at, has_password: true, providers: [],
 });
-const childView = (c: DemoChild) => ({
-  id: c.id, nickname: c.nickname, age_band: c.age_band, language_code: LANG, avatar: c.avatar,
-  guardian_consent_at: c.created_at, consent_version: TERMS.consent_version, created_at: c.created_at,
-});
-const recordingView = ({ blob: _blob, parent_id: _p, ...r }: DemoRecording) => r;
+const recordingView = ({ blob: _blob, account_id: _a, ...r }: DemoRecording) => r;
 
-function signIn(email: string, helpLanguage: 'sv' | 'en' = 'sv') {
-  const key = email.trim().toLowerCase();
-  let p = Object.values(state.parents).find((x) => x.email === key);
-  if (!p) {
-    p = { id: uuid(), email: key, help_language: helpLanguage, has_pin: false, created_at: now() };
-    state.parents[p.id] = p;
-  }
+function checkAge(ageGroup: unknown, guardianConsent: unknown) {
+  if (typeof ageGroup !== 'string' || !AGE_GROUPS.includes(ageGroup)) throw new HttpError(400, 'invalid_input', 'Välj en åldersgrupp');
+  if (ageGroup !== '13plus' && guardianConsent !== true) throw new HttpError(400, 'invalid_input', 'Under 13 år krävs samtycke från en vårdnadshavare');
+}
+const cleanNickname = (n: unknown) => {
+  const s = String(n ?? '').trim();
+  if (s.length > 30) throw new HttpError(400, 'invalid_input', 'Namnet får vara högst 30 tecken');
+  return s;
+};
+
+function session(a: DemoAccount) {
   const token = uuid();
-  state.tokens[token] = p.id;
+  state.tokens[token] = a.id;
   save();
-  return { token, parent: parentView(p) };
+  return { token, account: accountView(a) };
+}
+
+/** Demon tar vilket lösenord som helst; e-posten identifierar kontot. */
+function register(b: Json) {
+  if (b.accept_terms !== true) throw new HttpError(400, 'invalid_input', 'Villkoren måste godkännas');
+  checkAge(b.age_group, b.guardian_consent);
+  const email = String(b.email ?? '').trim().toLowerCase();
+  if (Object.values(state.accounts).some((x) => x.email === email)) throw new HttpError(409, 'conflict', 'Det finns redan ett konto med den e-postadressen');
+  const created = now();
+  const a: DemoAccount = {
+    id: uuid(), email, nickname: cleanNickname(b.nickname), age_group: String(b.age_group),
+    guardian_consent_at: b.age_group === '13plus' ? null : created, help_language: b.help_language === 'en' ? 'en' : 'sv', created_at: created,
+  };
+  state.accounts[a.id] = a;
+  return session(a);
+}
+
+function login(b: Json) {
+  const email = String(b.email ?? '').trim().toLowerCase();
+  const a = Object.values(state.accounts).find((x) => x.email === email);
+  if (!a) throw new HttpError(401, 'bad_credentials', 'Fel e-post eller lösenord');
+  return session(a);
 }
 
 // ---- Framsteg (samma regler som backend/src/domain) ------------------------------------
@@ -198,8 +249,8 @@ const REWARDS: [id: string, emoji: string, sv: string, en: string, target: numbe
 ];
 const TEST_PASS_SCORE = 90;
 
-function summary(child: DemoChild, today: string) {
-  const events = state.events[child.id] ?? [];
+function summary(a: DemoAccount, today: string) {
+  const events = state.events[a.id] ?? [];
   const distinct = (kind: string, prefix: string) =>
     [...new Set(events.filter((e) => e.kind === kind && e.item_id.startsWith(prefix)).map((e) => e.item_id.slice(prefix.length)))].sort();
   const order = new Map(alphabet.letters.map((l) => [l.id, l.order]));
@@ -230,7 +281,6 @@ function summary(child: DemoChild, today: string) {
     ? stats.letters + stats.built + stats.remembered + stats.mastered + 5 * stats.stickers
     : stats.letters + stats.heard + stats.built;
   return {
-    child: childView(child),
     streak: s,
     stars,
     rewards: REWARDS.filter((r) => HAS_ROAD || !r[6]).map(([id, emoji, label_sv, label_en, target, metric]) => ({
@@ -259,17 +309,11 @@ class HttpError extends Error {
 }
 const notFound = () => new HttpError(404, 'not_found', 'Hittades inte');
 
-interface Req { method: string; path: string; query: URLSearchParams; body: unknown; parent: DemoParent | null }
+interface Req { method: string; path: string; query: URLSearchParams; body: unknown; account: DemoAccount | null }
 
-function needParent(r: Req): DemoParent {
-  if (!r.parent) throw new HttpError(401, 'unauthorized', 'Logga in först');
-  return r.parent;
-}
-function ownChild(r: Req, id: string) {
-  const p = needParent(r);
-  const c = state.children[id];
-  if (!c || c.parent_id !== p.id) throw notFound();
-  return c;
+function needAccount(r: Req): DemoAccount {
+  if (!r.account) throw new HttpError(401, 'unauthorized', 'Logga in först');
+  return r.account;
 }
 
 function handle(r: Req): unknown {
@@ -287,84 +331,61 @@ function handle(r: Req): unknown {
 
   // Konto
   if (method === 'GET' && path === '/api/v1/auth/providers') return { google: false, apple: false };
-  if (method === 'POST' && path === '/api/v1/auth/register') return signIn(String(b.email ?? 'demo@example.com'), b.help_language === 'en' ? 'en' : 'sv');
-  if (method === 'POST' && path === '/api/v1/auth/login') return signIn(String(b.email ?? 'demo@example.com'));
+  if (method === 'POST' && path === '/api/v1/auth/register') return register(b);
+  if (method === 'POST' && path === '/api/v1/auth/login') return login(b);
   if (method === 'POST' && path === '/api/v1/auth/logout') return null;
-  if (method === 'POST' && path === '/api/v1/auth/verify') return needParent(r) && null;
   if (path === '/api/v1/account') {
-    const p = needParent(r);
-    if (method === 'GET') return parentView(p);
+    const a = needAccount(r);
+    if (method === 'GET') return accountView(a);
     if (method === 'PATCH') {
-      if (b.help_language === 'sv' || b.help_language === 'en') p.help_language = b.help_language;
+      if (b.help_language === 'sv' || b.help_language === 'en') a.help_language = b.help_language;
+      if (b.nickname !== undefined) a.nickname = cleanNickname(b.nickname);
+      if (b.age_group !== undefined) {
+        checkAge(b.age_group, b.guardian_consent === true || a.guardian_consent_at !== null);
+        a.age_group = String(b.age_group);
+        if (a.age_group !== '13plus') a.guardian_consent_at ??= now();
+      }
       save();
-      return parentView(p);
+      return accountView(a);
     }
     if (method === 'DELETE') {
-      for (const c of Object.values(state.children).filter((x) => x.parent_id === p.id)) {
-        delete state.children[c.id];
-        delete state.events[c.id];
-      }
-      for (const [t, pid] of Object.entries(state.tokens)) if (pid === p.id) delete state.tokens[t];
-      delete state.parents[p.id];
+      delete state.events[a.id];
+      for (const [t, id] of Object.entries(state.tokens)) if (id === a.id) delete state.tokens[t];
+      for (let i = recordings.length - 1; i >= 0; i--) if (recordings[i].account_id === a.id) recordings.splice(i, 1);
+      delete state.accounts[a.id];
       save();
       return null;
     }
   }
-  if (method === 'PUT' && path === '/api/v1/account/pin') {
-    const p = needParent(r);
-    p.has_pin = true;
-    save();
-    return parentView(p);
-  }
   if (method === 'GET' && path === '/api/v1/account/export') {
-    const p = needParent(r);
-    const kids = Object.values(state.children).filter((c) => c.parent_id === p.id);
-    return { parent: parentView(p), children: kids.map((c) => ({ ...childView(c), events: state.events[c.id] ?? [] })) };
+    const a = needAccount(r);
+    return {
+      exported_at: now(), account: accountView(a),
+      progress_events: (state.events[a.id] ?? []).map(({ at: _at, ...e }) => e),
+      recordings: recordings.filter((x) => x.account_id === a.id).map(recordingView),
+    };
   }
 
-  // Profiler och framsteg
-  if (path === '/api/v1/children') {
-    const p = needParent(r);
-    if (method === 'GET') {
-      return Object.values(state.children).filter((c) => c.parent_id === p.id)
-        .sort((a, b2) => (a.created_at < b2.created_at ? -1 : 1)).map(childView);
-    }
-    if (method === 'POST') {
-      const nickname = String(b.nickname ?? '').trim();
-      if (!nickname || nickname.length > 30) throw new HttpError(400, 'bad_request', 'Smeknamnet måste vara 1–30 tecken');
-      const c = { id: uuid(), parent_id: p.id, nickname, age_band: String(b.age_band ?? '6-9'), avatar: String(b.avatar ?? '🐱'), created_at: now() };
-      state.children[c.id] = c;
-      save();
-      return childView(c);
-    }
-  }
-  if (method === 'DELETE' && (g = m(/^\/api\/v1\/children\/([^/]+)$/))) {
-    const c = ownChild(r, g[1]);
-    delete state.children[c.id];
-    delete state.events[c.id];
-    save();
-    return null;
-  }
-  if (method === 'POST' && (g = m(/^\/api\/v1\/children\/([^/]+)\/events$/))) {
-    const c = ownChild(r, g[1]);
-    (state.events[c.id] ??= []).push({
+  // Framsteg
+  if (method === 'POST' && path === '/api/v1/progress/events') {
+    const a = needAccount(r);
+    (state.events[a.id] ??= []).push({
       kind: String(b.kind), item_id: String(b.item_id), score: typeof b.score === 'number' ? b.score : null,
       local_date: String(b.local_date ?? fromDate(Date.now())), at: Date.now(),
     });
     save();
     return null;
   }
-  if (method === 'GET' && (g = m(/^\/api\/v1\/children\/([^/]+)\/summary$/))) {
-    const c = ownChild(r, g[1]);
-    return summary(c, r.query.get('today') ?? fromDate(Date.now()));
+  if (method === 'GET' && path === '/api/v1/progress/summary') {
+    return summary(needAccount(r), r.query.get('today') ?? fromDate(Date.now()));
   }
 
   // Släktläge
   if (path === '/api/v1/recordings') {
-    const p = needParent(r);
+    const a = needAccount(r);
     if (method === 'GET') {
       const item = r.query.get('item_id');
-      return recordings.filter((x) => x.parent_id === p.id && (!item || x.item_id === item)).map(recordingView);
+      return recordings.filter((x) => x.account_id === a.id && (!item || x.item_id === item)).map(recordingView);
     }
     if (method === 'POST' && r.body instanceof FormData) {
       const f = r.body;
@@ -372,7 +393,7 @@ function handle(r: Req): unknown {
       if (!(audio instanceof Blob)) throw new HttpError(400, 'bad_request', 'Ljud saknas');
       const text = (k: string) => (typeof f.get(k) === 'string' && f.get(k) ? String(f.get(k)) : null);
       const rec: DemoRecording = {
-        id: uuid(), parent_id: p.id, language_code: text('language_code') ?? LANG, item_id: text('item_id'),
+        id: uuid(), account_id: a.id, language_code: text('language_code') ?? LANG, item_id: text('item_id'),
         custom_text: text('custom_text'), translit: text('translit'), speaker_label: text('speaker_label') ?? '',
         mime_type: audio.type || 'audio/webm', created_at: now(), blob: audio,
       };
@@ -381,8 +402,8 @@ function handle(r: Req): unknown {
     }
   }
   if ((g = m(/^\/api\/v1\/recordings\/([^/]+)(\/audio)?$/))) {
-    const p = needParent(r);
-    const i = recordings.findIndex((x) => x.id === g![1] && x.parent_id === p.id);
+    const a = needAccount(r);
+    const i = recordings.findIndex((x) => x.id === g![1] && x.account_id === a.id);
     if (i < 0) throw notFound();
     if (method === 'GET' && g[2]) return recordings[i].blob;
     if (method === 'DELETE' && !g[2]) {
@@ -416,7 +437,7 @@ export function installDemoBackend() {
     const headers = new Headers(init?.headers);
     const token = headers.get('Authorization')?.replace(/^Bearer /, '') ?? null;
     state = loadState();
-    const parentId = token ? state.tokens[token] : undefined;
+    const accountId = token ? state.tokens[token] : undefined;
     let body: unknown = init?.body;
     if (typeof body === 'string') {
       try {
@@ -428,7 +449,7 @@ export function installDemoBackend() {
     try {
       const result = handle({
         method: (init?.method ?? 'GET').toUpperCase(), path: url.pathname, query: url.searchParams, body,
-        parent: parentId ? state.parents[parentId] ?? null : null,
+        account: accountId ? state.accounts[accountId] ?? null : null,
       });
       if (result === null || result === undefined) return new Response(null, { status: 204 });
       if (result instanceof Blob) return new Response(result, { status: 200, headers: { 'Content-Type': result.type } });

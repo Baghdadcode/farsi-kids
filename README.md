@@ -2,7 +2,7 @@
 
 En webbapp (PWA, mobil först) som hjälper barn och tonåringar (6–15 år) med iranskt ursprung att **läsa och skriva persiska**. Barnen förstår ofta språket hemma; appen bygger vidare på det med bokstavsspårning, ord från hemmet och släktens egna röster.
 
-> **Status:** bokstavsspårning (alla 32), ordlista (20 ord), ordbygge (10–15), framsteg/serier/belöningar, förälderns översikt och släktläge fungerar. Meningsbygge och sagoläsaren (text som följer uppläsningen, tryck på ord) är byggda, men `sentences.json` och `stories.json` är tomma tills texter kommer från en modersmålstalare (format i [docs/DATAMODEL.md](docs/DATAMODEL.md)). **Allt persiskt innehåll är markerat `needs_review`**, se [docs/CONTENT_REVIEW.md](docs/CONTENT_REVIEW.md).
+> **Status:** bokstavsspårning (alla 32), ordlista (20 ord), ordbygge (10–15), framsteg/serier/belöningar, kontosidan och släktläge fungerar. Meningsbygge och sagoläsaren (text som följer uppläsningen, tryck på ord) är byggda, men `sentences.json` och `stories.json` är tomma tills texter kommer från en modersmålstalare (format i [docs/DATAMODEL.md](docs/DATAMODEL.md)). **Allt persiskt innehåll är markerat `needs_review`**, se [docs/CONTENT_REVIEW.md](docs/CONTENT_REVIEW.md).
 
 ## Kom igång
 
@@ -15,7 +15,7 @@ docker compose up --build
 - Dator: <http://localhost:8080>
 - Mobil i samma wifi: `https://<datorns-ip>:8443` (självsignerat certifikat – godkänn varningen). HTTPS krävs för mikrofon (släktläget) och för att installera appen. Spårning och lyssning fungerar även på `http://<datorns-ip>:8080`.
 
-Första gången: **Logga in eller skapa konto** (13 år eller äldre, med e-post eller Google/Apple) → **Lägg till en profil** (dig själv, eller ett barn med samtycke) → **Börja öva**.
+Första gången: **Kom igång** → välj ålder, (valfritt) namn och godkänn villkoren → e-post/lösenord eller Google/Apple → direkt till övningarna. Ett konto per person; under 13 år kryssar en vårdnadshavare i sitt samtycke i samma steg.
 
 ### Logga in med Google eller Apple (valfritt)
 
@@ -34,13 +34,13 @@ APPLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
 - **Google:** [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → *Create credentials* → *OAuth client ID* → *Web application*. Lägg till `PUBLIC_URL/api/v1/auth/oauth/google/callback` under *Authorized redirect URIs* (`http://localhost:8080/...` fungerar för test). Fyll i *OAuth consent screen* (appnamn, integritetspolicy); bara `openid` och `email` efterfrågas.
 - **Apple** (kräver Apple Developer-medlemskap): skapa ett *App ID* med *Sign in with Apple*, sedan ett *Services ID* (= `APPLE_CLIENT_ID`) med domänen och `PUBLIC_URL/api/v1/auth/oauth/apple/callback` som *Return URL*, och en *Key* med *Sign in with Apple* (ger `APPLE_KEY_ID` och en `.p8`-fil = `APPLE_PRIVATE_KEY`). Apple kräver https och en riktig domän, så det går inte att prova på `localhost`.
 
-Ett konto som skapas med Google/Apple har inget lösenord. Kontoinnehavaren väljer i stället en **vuxen-PIN** (4–8 siffror) direkt efter första inloggningen; den låser vuxendelen i barnläget. Loggar man in med Google/Apple med samma bekräftade e-post som ett befintligt konto kopplas de ihop.
+Ett konto som skapas med Google/Apple har inget lösenord; för att radera det krävs en inloggning de senaste 15 minuterna. Loggar man in med Google/Apple med samma bekräftade e-post som ett befintligt konto kopplas de ihop.
 
 ### Ljud
 
 Det finns ännu inga inspelningar från modersmålstalare i `content/`. Ljud kommer, i prioritetsordning, från:
 
-1. **Släktläget** – spela in orden med förälderns enhet (🎙️ på startsidan, kräver förälderns lösenord).
+1. **Släktläget** – familj och släkt spelar in orden på den som lär sigs enhet (länk längst ned på startsidan).
 2. **Innehållsljud** – filer i `content/fa-IR/audio/` som pekas ut av fältet `audio` i JSON-filerna.
 3. **Enhetens inbyggda persiska röst**, men bara om den körs lokalt på enheten. Text skickas aldrig till molntjänster.
 
@@ -60,7 +60,7 @@ Saknas modellen fungerar appen ändå, men ett sagt ord räknas då bara som "sa
 
 ## Demo på GitHub Pages
 
-För att visa appen utan server finns ett demobygge: en låtsasbackend i webbläsaren (`frontend/src/demo/backend.ts`) svarar på appens anrop, och konton, profiler och framsteg sparas bara i besökarens webbläsare. Vilken e-post som helst och ett lösenord på minst 10 tecken fungerar. Släktlägets inspelningar försvinner när sidan laddas om.
+För att visa appen utan server finns ett demobygge: en låtsasbackend i webbläsaren (`frontend/src/demo/backend.ts`) svarar på appens anrop, och konton och framsteg sparas bara i besökarens webbläsare. Vilken e-post som helst och ett lösenord på minst 10 tecken fungerar för att skapa ett konto. Släktlägets inspelningar försvinner när sidan laddas om.
 
 Arbetsflödet `.github/workflows/pages.yml` bygger demon och lägger ut den vid varje push till `main`. Första gången: välj **Settings → Pages → Source: GitHub Actions** i repot. Bygga lokalt: `cd frontend && BASE_PATH=/farsi-kids/ npm run build:demo`.
 
@@ -122,4 +122,4 @@ API-specen serveras också på `/api/openapi.json`.
 
 ## Integritet i korthet
 
-Den som skapar kontot är 13 år eller äldre (förälder, annan vuxen eller lärare), barn har bara en profil med smeknamn och åldersgrupp, målsmans samtycke krävs, inga annonser, ingen spårning, inga externa resurser (teckensnittet levereras av appen själv), export och radering av all data. Mer i [docs/PRIVACY.md](docs/PRIVACY.md).
+Ett konto per person med bara e-post, valfritt smeknamn och åldersgrupp; under 13 år krävs vårdnadshavarens samtycke (GDPR art. 8), inga annonser, ingen spårning, inga externa resurser (teckensnittet levereras av appen själv), export och radering av all data. Mer i [docs/PRIVACY.md](docs/PRIVACY.md).

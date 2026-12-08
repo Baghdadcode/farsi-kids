@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApp } from '../lib/app-context';
-import { learningLevel, type ChildSummary, type Letter, type Word } from '../lib/api';
+import { learningLevel, type ProgressSummary, type Letter, type Word } from '../lib/api';
 import { readingForm, reviewExercises, type Exercise, type Pools } from '../lib/exercises';
 import { markQuestion, roadLesson, roadTest, type RoadContext } from '../lib/road-exercises';
 import { currentStop, readableWords, roadProgress, testPass, type Stop } from '../lib/road';
@@ -28,7 +28,7 @@ type Mode = { kind: 'lesson'; stop: Stop; n: number } | { kind: 'test'; stop: St
  */
 export function PracticePage({ seed: firstSeed = Date.now(), test = false }: { seed?: number; test?: boolean }) {
   const { stopId, n } = useParams();
-  const { activeChild, alphabet, words, recordings, tr, helpLanguage } = useApp();
+  const { account, alphabet, words, recordings, tr, helpLanguage } = useApp();
   const road = useRoad();
   const [summary, reload] = useSummary();
   const [seed, setSeed] = useState(firstSeed);
@@ -48,7 +48,7 @@ export function PracticePage({ seed: firstSeed = Date.now(), test = false }: { s
 
   // Frågorna bestäms en gång när innehåll och framsteg har laddats.
   useEffect(() => {
-    if (exercises || !road || !mode || !summary || !alphabet || !words || !activeChild) return;
+    if (exercises || !road || !mode || !summary || !alphabet || !words || !account) return;
     const reach = mode.kind === 'review' ? currentStop(roadProgress(road, summary)) : mode.stop.index;
     const hasAudio = (item: string) => {
       if (recordings.some((r) => r.item_id === item)) return true;
@@ -56,7 +56,7 @@ export function PracticePage({ seed: firstSeed = Date.now(), test = false }: { s
       if (type === 'word') return Boolean(words.words.find((w) => w.id === id)?.audio);
       return Boolean(alphabet.letters.find((l) => l.id === id)?.audio);
     };
-    const young = activeChild.age_band === '6-9';
+    const young = account.age_group === 'under10';
     const pools: Pools = {
       alphabet, words: words.words,
       // Alfabetet kommer först på vägen, så alla bokstäver kan vara svarsalternativ.
@@ -75,7 +75,7 @@ export function PracticePage({ seed: firstSeed = Date.now(), test = false }: { s
     }
     setStartStars(summary.stars);
     setLevels(new Map(summary.memory.map((m) => [m.item_id, m.level])));
-  }, [exercises, road, mode, summary, alphabet, words, activeChild, recordings, seed, helpLanguage]);
+  }, [exercises, road, mode, summary, alphabet, words, account, recordings, seed, helpLanguage]);
 
   // Taligenkänningen laddas i bakgrunden medan barnet gör de andra frågorna.
   useEffect(() => {
@@ -89,7 +89,7 @@ export function PracticePage({ seed: firstSeed = Date.now(), test = false }: { s
       ? <Label k="final_test" />
       : <span className="label"><span className="fa">{tr("Lektion", "Lesson")} {toPersianDigits(mode.n)}</span></span>;
 
-  if (!activeChild) return <main className="page center"><TopBar /><p className="sv">{tr("Välj en profil först.", "Pick a profile first.")}</p></main>;
+  if (!account) return <main className="page center"><TopBar /><p className="sv">{tr("Logga in först.", "Sign in first.")}</p></main>;
   if (road && !mode) return <main className="page center"><TopBar back="/road" /><p className="sv">{tr("Lektionen finns inte.", "Lesson not found.")}</p></main>;
   if (!exercises) return <main className="page center"><TopBar back={back} title={title} close />…</main>;
 
@@ -146,15 +146,15 @@ function NextIcon() {
 
 function Session({ exercises, mode, title, back, startStars, reload, road, onRetry }: {
   exercises: Exercise[]; mode: Mode; title: ReactNode; back: string; startStars: number;
-  reload: () => Promise<ChildSummary | null>; road: Stop[]; onRetry: () => void;
+  reload: () => Promise<ProgressSummary | null>; road: Stop[]; onRetry: () => void;
 }) {
-  const { record, activeChild, tr } = useApp();
+  const { record, account, tr } = useApp();
   const [queue, setQueue] = useState(exercises);
   const [pos, setPos] = useState(0);
   const [answered, setAnswered] = useState<boolean | null>(null);
   const [result, setResult] = useState<Result>({ right: 0, total: 0, firstRight: 0, wrong: [] });
   const [retried] = useState(() => new Set<number>());
-  const [finished, setFinished] = useState<ChildSummary | null | 'loading'>(null);
+  const [finished, setFinished] = useState<ProgressSummary | null | 'loading'>(null);
   const isTest = mode.kind === 'test';
 
   const exercise = queue[pos];
@@ -198,8 +198,8 @@ function Session({ exercises, mode, title, back, startStars, reload, road, onRet
   if (finished) {
     const summary = finished === 'loading' ? null : finished;
     if (mode.kind === 'test') return <TestFinished stop={mode.stop} road={road} result={result} count={exercises.length} summary={summary} back={back} title={title} onRetry={onRetry} startStars={startStars} />;
-    if (mode.kind === 'lesson') return <LessonCelebration stop={mode.stop} n={mode.n} result={result} summary={summary} childId={activeChild?.id} startStars={startStars} />;
-    return <Finished words={uniqueWords(queue)} summary={summary} result={result} startStars={startStars} mode={mode} back={back} title={title} childId={activeChild?.id} />;
+    if (mode.kind === 'lesson') return <LessonCelebration stop={mode.stop} n={mode.n} result={result} summary={summary} childId={account?.id} startStars={startStars} />;
+    return <Finished words={uniqueWords(queue)} summary={summary} result={result} startStars={startStars} mode={mode} back={back} title={title} childId={account?.id} />;
   }
 
   return (
@@ -229,7 +229,7 @@ function uniqueWords(list: Exercise[]): Word[] {
 }
 
 function Finished({ words, summary, result, startStars, mode, back, title, childId }: {
-  words: Word[]; summary: ChildSummary | null; result: Result; startStars: number; mode: Mode; back: string; title: ReactNode; childId?: string;
+  words: Word[]; summary: ProgressSummary | null; result: Result; startStars: number; mode: Mode; back: string; title: ReactNode; childId?: string;
 }) {
   const { tr } = useApp();
   const [outfit] = useOutfit(childId, summary?.stars ?? startStars);
@@ -269,7 +269,7 @@ const BURST = Array.from({ length: 16 }, (_, i) => i);
  * nästa lektion väntar. Barnet kan också trycka på "Fortsätt" direkt.
  */
 function LessonCelebration({ stop, n, result, summary, childId, startStars }: {
-  stop: Stop; n: number; result: Result; summary: ChildSummary | null; childId?: string; startStars: number;
+  stop: Stop; n: number; result: Result; summary: ProgressSummary | null; childId?: string; startStars: number;
 }) {
   const { tr } = useApp();
   const navigate = useNavigate();
@@ -299,7 +299,7 @@ function LessonCelebration({ stop, n, result, summary, childId, startStars }: {
 
 /** Efter sluttestet: klistermärket (18 rätt eller fler) eller ett nytt försök. */
 function TestFinished({ stop, road, result, count, summary, back, title, onRetry, startStars }: {
-  stop: Stop; road: Stop[]; result: Result; count: number; summary: ChildSummary | null; back: string; title: ReactNode; onRetry: () => void; startStars: number;
+  stop: Stop; road: Stop[]; result: Result; count: number; summary: ProgressSummary | null; back: string; title: ReactNode; onRetry: () => void; startStars: number;
 }) {
   const { tr } = useApp();
   // 90 % rätt: 18 av 20 för alfabetet, 9 av 10 för en bokstav.
@@ -456,10 +456,10 @@ function GenericChoiceView({ exercise, answered, onAnswer }: { exercise: Extract
 
 /** Spåra bokstaven: godkänd spårning räknas som rätt svar. */
 function TraceView({ exercise, answered, onAnswer }: { exercise: Extract<Exercise, { kind: 'letter_trace' }>; answered: boolean | null; onAnswer: (correct: boolean, score?: number) => void }) {
-  const { activeChild, t, tr } = useApp();
+  const { account, t, tr } = useApp();
   const [resetKey, setResetKey] = useState(0);
   const [tries, setTries] = useState(0);
-  const ageBand = learningLevel(activeChild?.age_band ?? '6-9');
+  const ageBand = learningLevel(account?.age_group ?? 'under10');
   return (
     <section className="exercise" aria-label={tr("Övning", "Exercise")}>
       <Label k="trace_it" className="question" helpOnly />

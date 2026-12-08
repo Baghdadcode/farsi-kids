@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { child, fakeBackend, renderApp, stubMedia } from '../test/harness';
+import { fakeBackend, renderApp, stubMedia } from '../test/harness';
 import { StoriesPage, StoryPage } from './StoriesPage';
 import { BuildPage } from './BuildPage';
 import type { Recording, Sentence, Story } from '../lib/api';
@@ -86,14 +86,14 @@ describe('meningsbygge', () => {
   };
 
   it('visas bara när meningar finns', async () => {
-    fakeBackend({ children: [child('10-15')] });
+    fakeBackend({ account: { age_group: '10-12' } });
     renderApp(<BuildPage seed={1} />, { route: '/build', path: '/build' });
     expect(await screen.findByText(/Korta meningar läggs till/)).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Meningar' })).not.toBeInTheDocument();
   });
 
   it('rätt ordning bygger meningen och sparas', async () => {
-    const backend = fakeBackend({ children: [child('10-15')], sentences: [sentence] });
+    const backend = fakeBackend({ account: { age_group: '10-12' }, sentences: [sentence] });
     renderApp(<BuildPage seed={3} />, { route: '/build', path: '/build' });
     await userEvent.click(await screen.findByRole('tab', { name: 'Meningar' }));
     await userEvent.click(screen.getByRole('button', { name: 'سلام' }));
@@ -107,7 +107,7 @@ describe('meningsbygge', () => {
   });
 
   it('fel ordning ger "försök igen"', async () => {
-    const backend = fakeBackend({ children: [child('10-15')], sentences: [sentence] });
+    const backend = fakeBackend({ account: { age_group: '10-12' }, sentences: [sentence] });
     renderApp(<BuildPage seed={3} />, { route: '/build', path: '/build' });
     await userEvent.click(await screen.findByRole('tab', { name: 'Meningar' }));
     await userEvent.click(screen.getByRole('button', { name: 'مامان' }));
